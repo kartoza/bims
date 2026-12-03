@@ -31,27 +31,11 @@ class MergeSites(APIView):
         with transaction.atomic():
             try:
                 from bims.models.location_context import LocationContext
-
-                primary_groups = list(
-                    LocationContext.objects.filter(site=primary_site)
-                    .values_list('group_id', flat=True)
-                )
-
-                if primary_groups:
-                    deleted, _ = LocationContext.objects.filter(
-                        site__in=secondary_sites,
-                        group_id__in=primary_groups
-                    ).delete()
-                    if deleted:
-                        updated_counts['bims.LocationContext (duplicates_deleted)'] = deleted
-
-                moved = LocationContext.objects.filter(
-                    site__in=secondary_sites
-                ).update(site=primary_site)
-                if moved:
-                    updated_counts['bims.LocationContext'] = moved
-            except Exception:
-                pass
+                LocationContext.objects.filter(
+                    site__in=secondary_sites,
+                ).delete()
+            except IntegrityError as e:
+                raise e
 
             for model in apps.get_models():
                 if model._meta.label == 'bims.LocationContext':
