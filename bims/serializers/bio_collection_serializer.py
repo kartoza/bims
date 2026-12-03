@@ -54,6 +54,22 @@ PARK_GROUP_KEYS = {
     'sanparks_mpas', 'parks_mpas'
 }
 
+TEMPLATE_HEADER_ALIASES = {
+    'url': 'doi url',
+    'class': 'class name',
+    'subspecies': 'sub species',
+}
+
+
+def normalize_header(header):
+    """Spelling-insensitive key, e.g. 'Collector/Owner' and
+    'collector_or_owner' both give 'collector owner'."""
+    import re
+    key = str(header).strip().lower().replace('_or_', ' ').replace('/', ' ')
+    key = re.sub(r'[^a-z0-9]+', ' ', key).strip()
+    return TEMPLATE_HEADER_ALIASES.get(key, key)
+
+
 FBIS_SURVEY_DATA_KEYS = (
     'Water Level',
     'Water Turbidity',
@@ -1318,10 +1334,21 @@ class BioCollectionOneRowSerializer(
                     except Exception:
                         additional_data = {}
 
+            native_keys = self._memo(
+                'constants', 'native_header_keys',
+                lambda: {normalize_header(f) for f in self.fields}
+            )
+
             for tpl_header in template_headers:
                 norm = tpl_header.strip().lower().replace(' ', '_')
 
                 if norm == 'author(s)':
+                    continue
+
+                if (
+                    tpl_header != PARK_OR_MPA_NAME and
+                    normalize_header(tpl_header) in native_keys
+                ):
                     continue
 
                 value = self._get_additional_value(
