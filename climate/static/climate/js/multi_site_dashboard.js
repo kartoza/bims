@@ -103,7 +103,7 @@ function renderClimateSummaryTable(data) {
         $tr.attr('data-station-type', stationType);
         $tr.append(
             '<td>' + (stationType === 'rainfall_only' ?
-                'Rainfall only (monthly)' : 'Climate') + '</td>'
+                'Rainfall only' : 'Climate') + '</td>'
         );
         $tr.append('<td>' + formatValue(summaryData['avg_temp'][index], 1) + '</td>');
         $tr.append('<td>' + formatValue(summaryData['min_temp'][index], 1) + '</td>');

@@ -62,7 +62,7 @@
                 <div class="dashboard-close"><i class="fa fa-times"
                                                 aria-hidden="true"></i></div>
                 {% if is_rainfall_only %}
-                    <div class="badge badge-info" title="This station only provides monthly rainfall">Monthly rainfall only</div>
+                    <div class="badge badge-info" title="This station only provides rainfall">Rainfall only</div>
                 {% endif %}
                 <div class="filter-panel">
                     <select id="filter-mode-select" class="form-control form-control-sm" style="max-width:220px;">
@@ -211,7 +211,7 @@
             <div class="form-group" style="max-width: 250px;">
                 <label for="granularity-select">Display graphs as:</label>
                 <select id="granularity-select" class="form-control form-control-sm">
-                    {% if not is_rainfall_only %}<option value="daily">Daily averages</option>{% endif %}
+                    <option value="daily">Daily averages</option>
                     <option value="monthly" selected>Monthly averages</option>
                     <option value="annual">Annual averages</option>
                 </select>
@@ -269,7 +269,7 @@
             <div class="table-container">
                 <div class="table-title">
                     Monthly Climate Summary
-                    {% if is_private_user and not is_rainfall_only %}
+                    {% if is_private_user %}
                     <i data-download-title="Daily Climate Records (Raw Data)"
                        data-toggle="tooltip" data-placement="left"
                        title="Download daily raw data (CSV)"

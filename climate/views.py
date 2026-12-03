@@ -31,7 +31,7 @@ from climate.tasks.climate_multi_site import climate_multi_site_summary
 MISSING = -999.0
 
 # Measurements other than rainfall. A station that only has rainfall
-# values (one value per month) is a "rainfall only" station.
+# values is a "rainfall only" station.
 NON_RAINFALL_FIELDS = (
     'avg_temperature', 'min_temperature', 'max_temperature',
     'avg_humidity', 'min_humidity', 'max_humidity',
