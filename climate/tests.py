@@ -1281,11 +1281,26 @@ class ClimateRainfallOnlyStationTests(FastTenantTestCase):
         response = self._get(self.rain_site)
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context['is_rainfall_only'])
-        self.assertContains(response, 'Monthly rainfall only')
+        self.assertContains(response, 'Rainfall only')
+        self.assertContains(response, 'value="daily"')
         self.assertNotContains(response, 'id="temperature-chart"')
         response = self._get(self.full_site)
         self.assertFalse(response.context['is_rainfall_only'])
-        self.assertNotContains(response, 'Monthly rainfall only')
+        self.assertNotContains(response, 'Rainfall only')
+
+    def test_daily_rainfall_station_is_rainfall_only(self):
+        daily_site = LocationSiteF.create(site_code='DAILY001')
+        for day in (1, 2, 3):
+            Climate.objects.create(
+                location_site=daily_site, date=date(2023, 1, day),
+                year=2023, month=1, day=day,
+                daily_rainfall=Decimal('4.0'))
+        response = self._get(daily_site)
+        self.assertTrue(response.context['is_rainfall_only'])
+        self.assertContains(response, 'value="daily"')
+        # Graphs use the monthly total, daily data is still available
+        self.assertEqual(
+            response.context['climate_records'][0]['total_rainfall'], 12.0)
 
 
 class ClimateStationDescriptionTests(FastTenantTestCase):
