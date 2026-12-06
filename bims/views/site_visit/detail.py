@@ -7,6 +7,7 @@ from bims.models.location_site import LocationSite
 
 from bims.models.biological_collection_record import BiologicalCollectionRecord
 from django.contrib import messages
+from django.db.models import Q
 from django.views.generic import View
 from django.contrib.auth.mixins import UserPassesTestMixin
 from django.http import HttpResponseRedirect
@@ -48,9 +49,11 @@ class SiteVisitDeleteView(UserPassesTestMixin, View):
             return True
         site_visit_id = self.kwargs.get('sitevisitid', None)
         if not site_visit_id:
-            return True
+            return False
         return Survey.objects.filter(
-                id=site_visit_id, ).exists()
+            Q(owner=self.request.user) |
+            Q(collector_user=self.request.user),
+            id=site_visit_id).exists()
 
     def dispatch(self, request, *args, **kwargs):
         return super(SiteVisitDeleteView, self).dispatch(request, *args, **kwargs)
