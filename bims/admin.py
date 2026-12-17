@@ -33,6 +33,9 @@ from django.db.models import Q, Count, F, Case, When, IntegerField
 from django.utils.html import format_html
 from django.contrib.auth import get_user_model
 from django.urls import reverse, path
+from django.contrib.auth.tokens import default_token_generator
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 from django.contrib.auth.forms import UserCreationForm
 
 from django_json_widget.widgets import JSONEditorWidget
@@ -1180,18 +1183,23 @@ class CustomUserAdmin(ProfileAdmin):
     def response_add(self, request, obj, post_url_continue=None):
         scheme = request.scheme
         site = request.get_host()
+        activation_path = reverse('activate-user', kwargs={
+            'uidb64': urlsafe_base64_encode(force_bytes(obj.pk)),
+            'token': default_token_generator.make_token(obj),
+        })
         data = {
             'firstname': obj.first_name,
             'lastname': obj.last_name,
             'scheme': scheme,
             'site': site,
-            'username': obj.username
+            'username': obj.username,
+            'activation_path': activation_path,
         }
         send_mail(
             '[BIMS] Activate your new account',
             'Dear {firstname} {lastname},\n\nPlease follow this link '
             'to change your password and to activate your account:\n'
-            '{scheme}://{site}/activate-user/{username}/\n\n'
+            '{scheme}://{site}{activation_path}\n\n'
             'Here is your information:\n'
             'Username: {username}\n\n'
             'Kind regards,\nBIMS Team.'.format(
