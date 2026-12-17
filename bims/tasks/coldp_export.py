@@ -210,11 +210,9 @@ def export_coldp_zip(download_request_id, checklist_version_id):
         'authorship', 'status', 'nameStatus', 'kingdom', 'phylum',
         'class', 'order', 'family', 'genus', 'remarks', 'referenceID',
     ]
-    VERNACULAR_COLS = ['taxonID', 'name', 'language']
     DISTRIBUTION_COLS = ['taxonID', 'area', 'status']
 
     name_usage_rows = []
-    vernacular_rows = []
     distribution_rows = []
     processed = 0
 
@@ -237,12 +235,6 @@ def export_coldp_zip(download_request_id, checklist_version_id):
             'remarks':        row.remarks,
             'referenceID':    row.reference_id,
         })
-        for vn in (row.vernacular_names or []):
-            vernacular_rows.append({
-                'taxonID':  row.checklist_id,
-                'name':     vn.get('name', ''),
-                'language': vn.get('language', ''),
-            })
         for dist in (row.distributions or []):
             distribution_rows.append({
                 'taxonID': row.checklist_id,
@@ -373,7 +365,6 @@ def export_coldp_zip(download_request_id, checklist_version_id):
     zip_buf = io.BytesIO()
     with zipfile.ZipFile(zip_buf, 'w', zipfile.ZIP_DEFLATED) as zf:
         zf.writestr('NameUsage.tsv',     _write_tsv(NAME_USAGE_COLS,   name_usage_rows))
-        zf.writestr('VernacularName.tsv', _write_tsv(VERNACULAR_COLS,   vernacular_rows))
         zf.writestr('Distribution.tsv',  _write_tsv(DISTRIBUTION_COLS, distribution_rows))
         zf.writestr('metadata.yaml',     metadata_yaml.encode('utf-8'))
 
