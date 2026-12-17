@@ -135,7 +135,8 @@ urlpatterns = [
             process_user_boundary_geojson,
             name='process_user_boundary_geojson'),
     re_path(r'^links/$', LinksCategoryView.as_view(), name='link_list'),
-    re_path(r'^activate-user/(?P<username>[\w-]+)/$',
+    re_path(r'^activate-user/(?P<uidb64>[0-9A-Za-z_\-]+)/'
+            r'(?P<token>[0-9A-Za-z]+-[0-9A-Za-z]+)/$',
             activate_user, name='activate-user'),
     re_path(r'^under-development/$',
             UnderDevelopmentView.as_view(), name='under-development'),

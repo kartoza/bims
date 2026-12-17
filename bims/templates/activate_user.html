@@ -52,7 +52,7 @@
                     <label for="password2">Confirm Password: </label>
                     <input name="password2" type="password" class="password-input pull-right"><br/>
                 </div>
-                <p id="error" style="color: red; font-weight: bold"></p>
+                <p id="error" style="color: red; font-weight: bold">{{ error|default:'' }}</p>
                 <input class="btn btn-primary btn-login" type="submit" value="Submit"/>
             </form>
         </div>

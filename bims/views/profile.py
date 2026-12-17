@@ -105,6 +105,8 @@ class ProfileView(DetailView):
 
 def moderator_contacted(request, inactive_user=None):
     """Used when a user signs up."""
+    if str(request.session.get('moderation_user_id')) != str(inactive_user):
+        raise Http404('Not found')
     user = get_user_model().objects.get(id=inactive_user)
     return TemplateResponse(
         request,

@@ -121,7 +121,7 @@ class LocalAccountAdapter(DefaultAccountAdapter, BaseInvitationsAdapter):
         return user
 
     def respond_user_inactive(self, request, user):
-        return _respond_inactive_user(user)
+        return _respond_inactive_user(request, user)
 
 
 class AccountAdapter(LocalAccountAdapter):
@@ -215,9 +215,7 @@ class AccountAdapter(LocalAccountAdapter):
         except BaseException:
             import traceback
             traceback.print_exc()
-        return HttpResponseRedirect(
-            reverse("moderator_contacted", kwargs={"inactive_user": user.id})
-        )
+        return _respond_inactive_user(request, user)
 
 
 def _site_allows_signup(django_request):
@@ -231,7 +229,8 @@ def _site_allows_signup(django_request):
     return result
 
 
-def _respond_inactive_user(user):
+def _respond_inactive_user(request, user):
+    request.session['moderation_user_id'] = user.id
     return HttpResponseRedirect(
         reverse("moderator_contacted", kwargs={"inactive_user": user.id})
     )
