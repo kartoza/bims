@@ -474,6 +474,7 @@ class BioCollectionOneRowSerializer(
     abundance_measure = serializers.SerializerMethodField()
     abundance_value = serializers.SerializerMethodField()
     collector_or_owner_institute = serializers.SerializerMethodField()
+    custodian = serializers.SerializerMethodField()
     analyst = serializers.SerializerMethodField()
     analyst_institute = serializers.SerializerMethodField()
     authors = serializers.SerializerMethodField()
@@ -884,11 +885,31 @@ class BioCollectionOneRowSerializer(
         except Exception as e:  # noqa
             return '-'
 
-    def get_collector_or_owner_institute(self, obj):
+    def get_custodian(self, obj):
         if (
             obj.institution_id and
             obj.institution_id not in {'bims', 'healthyrivers'}
         ):
+            return obj.institution_id
+        return '-'
+
+    def get_collector_or_owner_institute(self, obj):
+        # The uploaded institute, as the custodian can differ from it
+        additional_data = obj.additional_data or {}
+        if isinstance(additional_data, str):
+            try:
+                additional_data = json.loads(additional_data)
+            except ValueError:
+                additional_data = {}
+        if isinstance(additional_data, dict):
+            for key in (
+                'Collector/Owner Institute', 'Collector/owner institute'
+            ):
+                institute = str(additional_data.get(key) or '').strip()
+                if institute and institute != '-':
+                    return institute
+
+        if self.get_custodian(obj) != '-':
             return obj.institution_id
 
         if (
@@ -1102,6 +1123,7 @@ class BioCollectionOneRowSerializer(
             'conservation_status_national',
             'collector_or_owner',
             'collector_or_owner_institute',
+            'custodian',
             'analyst',
             'analyst_institute',
             'authors',
