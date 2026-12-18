@@ -31,7 +31,7 @@ class DataCSVUpload(object):
     def process_ended(self):
         pass
 
-    def start(self, encoding='ISO-8859-1'):
+    def start(self, encoding='utf-8-sig'):
         """
         Start processing the CSV file from the upload session.
         """
