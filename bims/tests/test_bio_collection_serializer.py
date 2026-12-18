@@ -287,3 +287,31 @@ class TestGetGbifCoordinatePrecision(FastTenantTestCase):
             coordinate_precision=Decimal('0.000278'),
         )
         self.assertEqual(self._serialize(record), '0.000278')
+
+
+@mock.patch('bims.models.location_site.update_location_site_context')
+@mock.patch('bims.models.taxonomy.get_iucn_status', return_value=(None, None, None))
+class TestCustodianColumns(FastTenantTestCase):
+
+    def test_custodian_differs_from_uploaded_institute(
+            self, mock_iucn, mock_loc):
+        record = BiologicalCollectionRecordF.create(
+            institution_id='Department of Water and Sanitation',
+            additional_data='{"Collector/Owner Institute": "Groundtruth"}')
+        serializer = BioCollectionOneRowSerializer()
+
+        self.assertEqual(
+            serializer.get_custodian(record),
+            'Department of Water and Sanitation')
+        self.assertEqual(
+            serializer.get_collector_or_owner_institute(record),
+            'Groundtruth')
+
+    def test_institute_falls_back_to_custodian(self, mock_iucn, mock_loc):
+        record = BiologicalCollectionRecordF.create(
+            institution_id='SAEON', additional_data=None)
+        serializer = BioCollectionOneRowSerializer()
+
+        self.assertEqual(serializer.get_custodian(record), 'SAEON')
+        self.assertEqual(
+            serializer.get_collector_or_owner_institute(record), 'SAEON')

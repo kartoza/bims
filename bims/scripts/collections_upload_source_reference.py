@@ -11,7 +11,8 @@ from bims.models import (
     DatabaseRecord,
     SourceReference,
     SourceReferenceBibliography,
-    BimsDocument
+    BimsDocument,
+    BimsDocumentAuthorship
 )
 from bims.models.source_reference import SourceReferenceAuthor
 
@@ -65,6 +66,32 @@ def _apply_authors_and_date(source_reference, document_author, source_year):
             )
 
 
+def _set_document_authors(document, document_author):
+    """Replace the authors of a document with the ones of the CSV, in order.
+
+    Without this a document only has its owner as author.
+    """
+    users = create_users_from_string(document_author)
+    if not users:
+        return
+    bims_document = BimsDocument.objects.filter(document=document).first()
+    if not bims_document:
+        bims_document = BimsDocument.objects.create(document=document)
+    authorships = BimsDocumentAuthorship.objects.filter(
+        bimsdocument=bims_document)
+    current = list(
+        authorships.order_by('ordering', 'id')
+        .values_list('profile_id', flat=True))
+    if current == [user.id for user in users]:
+        return
+    authorships.delete()
+    for order, user in enumerate(users, start=1):
+        BimsDocumentAuthorship.objects.create(
+            bimsdocument=bims_document, profile=user, ordering=order)
+    # Saving refreshes the source reference filter
+    bims_document.save()
+
+
 def process_source_reference(
         reference = None,
         reference_category = None,
@@ -109,6 +136,7 @@ def process_source_reference(
             doc_split = document_link.split('/')
             document_id = int(doc_split[len(doc_split) - 1])
             document = Document.objects.get(id=document_id)
+            _set_document_authors(document, document_author)
 
             # Check existing source reference from the document id
             source_reference = SourceReference.objects.filter(

@@ -122,6 +122,26 @@ class TestCollectionUpload(FastTenantTestCase):
             source_reference.active_sites.first()
         )
 
+    def test_reference_document_gets_all_authors(self):
+        DocumentF.create(id=11, owner=self.owner, title=self.reference_title)
+        for first_name, last_name in (
+            ('Ali', 'Puruleia'), ('Clayton', 'Langa'), ('Vilma', 'Chauque')
+        ):
+            UserF.create(first_name=first_name, last_name=last_name)
+        authors = 'Ali Puruleia, Clayton Langa and Vilma Chauque'
+        # Twice, as every row of a file repeats the reference
+        for _ in range(2):
+            _, source_reference = process_source_reference(
+                document_author=authors,
+                reference=self.reference_title,
+                document_link=self.document_link,
+                reference_category='published report'
+            )
+        self.assertEqual(
+            [user.last_name for user in source_reference.author_list],
+            ['Puruleia', 'Langa', 'Chauque']
+        )
+
     def test_reference_bibliography_not_created(self):
         message, source_reference = process_source_reference(
             document_author=self.owner.first_name,
