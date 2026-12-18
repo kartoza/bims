@@ -4,6 +4,7 @@
 """
 import re
 import json
+import logging
 from collections import OrderedDict
 
 from django.contrib.sites.models import Site
@@ -19,6 +20,8 @@ from geonode.documents.models import Document
 from bims.helpers.remove_duplicates import remove_duplicates
 from bims.utils.decorator import prevent_recursion
 from bims.models.bims_document import BimsDocument, BimsDocumentAuthorship
+
+logger = logging.getLogger('bims')
 
 PUBLISHED_REPORT = 'Published book, report or thesis'
 
@@ -628,7 +631,7 @@ def merge_source_references(primary_source_reference, source_reference_list):
     if not primary_source_reference and not source_reference_list:
         return
 
-    print('Merging %s source reference' % len(source_reference_list))
+    logger.info('Merging %s source reference', len(source_reference_list))
 
     source_references = SourceReference.objects.filter(
         id__in=source_reference_list.values_list('id', flat=True)
@@ -655,7 +658,7 @@ def merge_source_references(primary_source_reference, source_reference_list):
                         }
                         objects.update(**update_dict)
                 except Exception as e:  # noqa
-                    print(e)
+                    logger.warning(e)
                     continue
             if (
                     source_reference.source and

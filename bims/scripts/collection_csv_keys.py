@@ -62,8 +62,12 @@ DEPTH_M = 'Depth'
 NBV = 'Near Bed Velocity'
 COLLECTOR_OR_OWNER = 'Collector/Owner'
 COLLECTOR_OR_OWNER_2 = 'Collector/owner'
-CUSTODIAN = 'Collector/Owner Institute'
-CUSTODIAN_2 = 'Collector/owner institute'
+
+CUSTODIAN = 'Custodian'
+
+COLLECTOR_OR_OWNER_INSTITUTE = 'Collector/Owner Institute'
+COLLECTOR_OR_OWNER_INSTITUTE_2 = 'Collector/owner institute'
+
 NUMBER_OF_REPLICATES = 'Number of replicates'
 SAMPLING_DATE = 'Sampling Date'
 SAMPLING_DATE_2 = 'Sampling date'
