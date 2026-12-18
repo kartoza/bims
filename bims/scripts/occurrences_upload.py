@@ -705,7 +705,12 @@ class OccurrenceProcessor(object):
             chem_record.value = chem_value
             custodian = DataCSVUpload.row_value(record, CUSTODIAN)
             if not custodian:
-                custodian = DataCSVUpload.row_value(record, CUSTODIAN_2)
+                custodian = DataCSVUpload.row_value(
+                    record, COLLECTOR_OR_OWNER_INSTITUTE)
+            if not custodian:
+                custodian = DataCSVUpload.row_value(
+                    record, COLLECTOR_OR_OWNER_INSTITUTE_2)
+
             chem_record.custodian = custodian.strip() if custodian else ''
             chem_record.save()
 
@@ -865,14 +870,25 @@ class OccurrenceProcessor(object):
 
             # -- Processing collectors
             custodian = DataCSVUpload.row_value(row, CUSTODIAN)
-            if not custodian:
-                custodian = DataCSVUpload.row_value(row, CUSTODIAN_2)
-            collector_owner_str = DataCSVUpload.row_value(row, COLLECTOR_OR_OWNER)
+            owner_institute = DataCSVUpload.row_value(
+                row, COLLECTOR_OR_OWNER_INSTITUTE
+            )
+            if not owner_institute:
+                owner_institute = DataCSVUpload.row_value(
+                    row, COLLECTOR_OR_OWNER_INSTITUTE_2
+                )
+            if not custodian and owner_institute:
+                custodian = owner_institute
+
             if custodian and custodian != '-':
                 optional_data["institution_id"] = custodian.strip()
+
+            collector_owner_str = DataCSVUpload.row_value(row, COLLECTOR_OR_OWNER)
             collectors = create_users_from_string(collector_owner_str)
             if not collectors:
-                collectors = create_users_from_string(DataCSVUpload.row_value(row, COLLECTOR_OR_OWNER_2))
+                collectors = create_users_from_string(
+                    DataCSVUpload.row_value(row, COLLECTOR_OR_OWNER_2))
+
             if not collectors:
                 self.handle_error(row=row, message="Missing collector/owner")
                 return
@@ -886,7 +902,14 @@ class OccurrenceProcessor(object):
                     else collectors[0]
                 )
                 optional_data["collector_user"] = uploader
-                optional_data["owner"] = collectors[0]
+                owner = collectors[0]
+
+                if owner_institute and owner_institute != '-' and owner.organization != owner_institute:
+                    owner.organization = owner_institute
+                    owner.save()
+
+                optional_data["owner"] = owner
+
                 # Add owner and creator to location site if missing
                 if not location_site.owner:
                     location_site.owner = collectors[0]

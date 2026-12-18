@@ -37,6 +37,22 @@ ALL_DATA = 'ALL_DATA'
 TAXON_ID = 'TAXON_ID'
 COLLECTOR_ONLY = 'Collector'
 
+DEFAULT_CUSTODIAN = 'ADU-UCT'
+CUSTODIAN_ALIASES = {
+    'ADU-UCT': DEFAULT_CUSTODIAN,
+    'FITZPATRICK-UCT': DEFAULT_CUSTODIAN,
+    'ADU/FITZPATRICK-UCT': DEFAULT_CUSTODIAN,
+}
+
+
+def vm_custodian(institution_code):
+    """Custodian of a VM record from its Darwin Core institutionCode."""
+    code = (institution_code or '').strip()
+    if not code:
+        return DEFAULT_CUSTODIAN
+    return CUSTODIAN_ALIASES.get(code.upper(), code)
+
+
 class TaxaDarwinCore(TaxaProcessor):
 
     def handle_error(self, row, message):
@@ -185,7 +201,6 @@ class VirtualMuseumHarvester(object):
     base_api_url = ''
 
     source_name = ''
-    source_year = ''
     notes = ''
     file_date = ''
     taxon_group_module = ''
@@ -207,7 +222,6 @@ class VirtualMuseumHarvester(object):
             month=date_now.month,
             year=date_now.year
         )
-        self.source_year = str(date_now.year)
         self.notes = (
             'Date extracted from {0} VM database : {1}'.format(
                 self.module_name,
@@ -322,13 +336,12 @@ class VirtualMuseumHarvester(object):
                         SAMPLING_METHOD: row.data['basisOfRecord'],
                         COLLECTOR_OR_OWNER: f'{row.data["datasetName"]} VM',
                         COLLECTOR_ONLY: row.data['recordedBy'],
-                        CUSTODIAN: row.data['institutionCode'],
-                        DOCUMENT_AUTHOR: row.data['recordedBy'],
+                        CUSTODIAN: vm_custodian(
+                            row.data.get('institutionCode')),
                         SITE_DESCRIPTION: row.data['locality'],
                         LATITUDE: row.data['decimalLatitude'],
                         LONGITUDE: row.data['decimalLongitude'],
                         SOURCE: self.source_name,
-                        SOURCE_YEAR: self.source_year,
                         SAMPLING_DATE: (
                             f'{row.data["year"]}/'
                             f'{month}/'

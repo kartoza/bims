@@ -116,7 +116,12 @@ class PhysicalChemicalProcess(OccurrenceProcessor):
         # -- Processing collectors
         custodian = DataCSVUpload.row_value(row, CUSTODIAN)
         if not custodian:
-            custodian = DataCSVUpload.row_value(row, CUSTODIAN_2)
+            custodian = DataCSVUpload.row_value(
+                row, COLLECTOR_OR_OWNER_INSTITUTE)
+        if not custodian:
+            custodian = DataCSVUpload.row_value(
+                row, COLLECTOR_OR_OWNER_INSTITUTE_2)
+
         collectors = create_users_from_string(
             DataCSVUpload.row_value(row, COLLECTOR_OR_OWNER))
         if not collectors:
