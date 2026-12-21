@@ -217,6 +217,10 @@ def generate_sanparks_site_code(lat: float, lon: float, site_name: str = ''):
     return code.upper()
 
 
+# A river site is only given the name of a river this close, in metres
+RIVER_SEARCH_DISTANCE_M = 100
+
+
 def fbis_catchment_generator(
         location_site: LocationSite = None, lat=None, lon=None, river_name=''):
     """
@@ -253,7 +257,7 @@ def fbis_catchment_generator(
             lat=location_site.geometry_point[1],
             context_key='name',
             layer_name='SA_RIVERS',
-            tolerance=1000
+            tolerance=RIVER_SEARCH_DISTANCE_M
         )
 
     # Search river name by coordinates
@@ -263,11 +267,11 @@ def fbis_catchment_generator(
             lat=lat,
             context_key='name',
             layer_name='SA_RIVERS',
-            tolerance=1000
+            tolerance=RIVER_SEARCH_DISTANCE_M
         )
 
     if not river_name:
-        river_name = 'UNKNOWN'
+        river_name = 'Unspecified'
 
     if river_name:
         river_name = river_name.replace(' ', '')

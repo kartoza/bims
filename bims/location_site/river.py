@@ -16,18 +16,23 @@ def fetch_river_name(latitude, longitude):
     :param latitude: LocationSite latitude
     :param longitude: LocationSite longitude
     """
+    from cloud_native_gis.models import Layer
     from bims.utils.geometry import get_feature_data as get_river_feature_data
+    from bims.utils.site_code import RIVER_SEARCH_DISTANCE_M
 
     river_name = get_river_feature_data(
         lon=longitude,
         lat=latitude,
         context_key='name',
         layer_name='SA_RIVERS',
-        tolerance=1000
+        tolerance=RIVER_SEARCH_DISTANCE_M
     )
 
     if river_name:
         return river_name
+
+    if Layer.objects.filter(name__icontains='SA_RIVERS').exists():
+        return ''
 
     base_geocontext_url = get_key('GEOCONTEXT_URL')
     api_url = '/api/v2/query?registry=service&key=river_name&'

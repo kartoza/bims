@@ -14,6 +14,7 @@ from django.urls import reverse
 from rest_framework import status
 
 from bims.tests.model_factories import UserF, LocationSiteF, LocationContextGroupF, LayerF
+from bims.location_site.river import fetch_river_name
 from bims.utils.site_code import (
     SANPARK_PARK_KEY, wetland_catchment, fbis_catchment_generator,
     open_waterbody_catchment
@@ -167,6 +168,25 @@ class TestWetlandCatchment(FastTenantTestCase):
         self.assertNotIn('Bles', site_code)
 
 
+class TestFetchRiverName(FastTenantTestCase):
+    """The river name of the site form, as for the site code."""
+
+    @patch('requests.get')
+    @patch('bims.utils.geometry.get_feature_data', return_value='Vaal')
+    def test_uses_the_river_within_100_metres(self, mock_feature, mock_get):
+        self.assertEqual(fetch_river_name(-26.0, 28.0), 'Vaal')
+        self.assertEqual(mock_feature.call_args.kwargs['tolerance'], 100)
+        mock_get.assert_not_called()
+
+    @patch('requests.get')
+    @patch('bims.utils.geometry.get_feature_data', return_value='')
+    def test_no_geocontext_name_when_the_rivers_layer_exists(
+            self, mock_feature, mock_get):
+        LayerF.create(name='SA_RIVERS', created_by=UserF.create())
+        self.assertEqual(fetch_river_name(-26.0, 28.0), '')
+        mock_get.assert_not_called()
+
+
 class TestFbisCatchmentGenerator(FastTenantTestCase):
 
     @patch('bims.utils.site_code.get_feature_data', return_value='')
@@ -216,6 +236,21 @@ class TestFbisCatchmentGenerator(FastTenantTestCase):
             lat=-26.0, lon=28.0
         )
         self.assertIn('NEAR', catchment_code)
+
+    @patch('bims.utils.site_code.get_feature_data', return_value='')
+    @patch('bims.utils.site_code.get_river_feature_data', return_value='')
+    @factory.django.mute_signals(signals.pre_save, signals.post_save)
+    def test_unspecified_when_no_river_name_is_found(
+            self, mock_get_river_feature_data, mock_get_feature_data):
+        location_site = LocationSiteF.create()
+        catchment_code, _ = fbis_catchment_generator(
+            location_site=location_site,
+            lat=-26.0, lon=28.0
+        )
+        self.assertTrue(catchment_code.endswith('UNSP'))
+        self.assertEqual(location_site.river.name, 'Unspecified')
+        for call in mock_get_river_feature_data.call_args_list:
+            self.assertEqual(call.kwargs['tolerance'], 100)
 
 
 class TestOpenWaterbodyCatchment(FastTenantTestCase):
