@@ -14,6 +14,7 @@ from django.urls import reverse
 from rest_framework import status
 
 from bims.tests.model_factories import UserF, LocationSiteF, LocationContextGroupF, LayerF
+from bims.location_site.river import fetch_river_name
 from bims.utils.site_code import (
     SANPARK_PARK_KEY, wetland_catchment, fbis_catchment_generator,
     open_waterbody_catchment
@@ -165,6 +166,25 @@ class TestWetlandCatchment(FastTenantTestCase):
             )
         self.assertIn('Lake', site_code)
         self.assertNotIn('Bles', site_code)
+
+
+class TestFetchRiverName(FastTenantTestCase):
+    """The river name of the site form, as for the site code."""
+
+    @patch('requests.get')
+    @patch('bims.utils.geometry.get_feature_data', return_value='Vaal')
+    def test_uses_the_river_within_100_metres(self, mock_feature, mock_get):
+        self.assertEqual(fetch_river_name(-26.0, 28.0), 'Vaal')
+        self.assertEqual(mock_feature.call_args.kwargs['tolerance'], 100)
+        mock_get.assert_not_called()
+
+    @patch('requests.get')
+    @patch('bims.utils.geometry.get_feature_data', return_value='')
+    def test_no_geocontext_name_when_the_rivers_layer_exists(
+            self, mock_feature, mock_get):
+        LayerF.create(name='SA_RIVERS', created_by=UserF.create())
+        self.assertEqual(fetch_river_name(-26.0, 28.0), '')
+        mock_get.assert_not_called()
 
 
 class TestFbisCatchmentGenerator(FastTenantTestCase):
