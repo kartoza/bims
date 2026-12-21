@@ -217,6 +217,21 @@ class TestFbisCatchmentGenerator(FastTenantTestCase):
         )
         self.assertIn('NEAR', catchment_code)
 
+    @patch('bims.utils.site_code.get_feature_data', return_value='')
+    @patch('bims.utils.site_code.get_river_feature_data', return_value='')
+    @factory.django.mute_signals(signals.pre_save, signals.post_save)
+    def test_unspecified_when_no_river_name_is_found(
+            self, mock_get_river_feature_data, mock_get_feature_data):
+        location_site = LocationSiteF.create()
+        catchment_code, _ = fbis_catchment_generator(
+            location_site=location_site,
+            lat=-26.0, lon=28.0
+        )
+        self.assertTrue(catchment_code.endswith('UNSP'))
+        self.assertEqual(location_site.river.name, 'Unspecified')
+        for call in mock_get_river_feature_data.call_args_list:
+            self.assertEqual(call.kwargs['tolerance'], 100)
+
 
 class TestOpenWaterbodyCatchment(FastTenantTestCase):
 
