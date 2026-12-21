@@ -857,18 +857,22 @@ class TaxaList(APIView):
                     total_records=Count('biologicalcollectionrecord')
                 ).order_by(order)
             elif 'family' in order or 'species' in order or 'genus' in order:
-                rank_name = order.split('-')[-1]
+                rank_name = order.lstrip('-')
+                sort_field = f'{rank_name}_sort'
+                sort_field_ordered = (
+                    f'-{sort_field}' if order.startswith('-') else sort_field
+                )
 
                 taxon_list = taxon_list.annotate(
-                    **{rank_name: F(f'hierarchical_data__{rank_name}_name')}
+                    **{sort_field: F(f'hierarchical_data__{rank_name}_name')}
                 ).annotate(
-                        order_priority=Case(
-                            When(**{f"{rank_name}__isnull": False}, then=Value(0)),
-                            When(**{f"{rank_name}__exact": ''}, then=Value(1)),
-                            default=Value(1),
-                            output_field=CharField(),
-                        )
-                    ).order_by('order_priority', order, 'id')
+                    order_priority=Case(
+                        When(**{f"{sort_field}__isnull": False}, then=Value(0)),
+                        When(**{f"{sort_field}__exact": ''}, then=Value(1)),
+                        default=Value(1),
+                        output_field=CharField(),
+                    )
+                ).order_by('order_priority', sort_field_ordered, 'id')
             elif 'origin' not in order:
                 taxon_list = taxon_list.order_by(order)
             else:
