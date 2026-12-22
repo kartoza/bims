@@ -321,12 +321,14 @@ class TestModuleSummarySpeciesSubspeciesBreakdown(FastTenantTestCase):
         data = self.ms.module_summary_data(self.group)
         self.assertNotIn('total_species', data)
         self.assertNotIn('total_subspecies', data)
+        self.assertNotIn('total_taxa', data)
 
     def test_breakdown_present_and_correct_when_enabled(self):
         _set_conservation_status_use_taxon_count(True)
         data = self.ms.module_summary_data(self.group)
         self.assertEqual(data['total_species'], 1)
         self.assertEqual(data['total_subspecies'], 1)
+        self.assertEqual(data['total_taxa'], 3)
 
     def test_genus_rank_excluded_from_breakdown(self):
         _set_conservation_status_use_taxon_count(True)
@@ -480,3 +482,51 @@ class TestModuleSummaryRefreshTriggers(FastTenantTestCase):
             _set_conservation_status_use_taxon_count(True)
             _set_conservation_status_use_taxon_count(False)
         self.assertGreaterEqual(queue.call_count, 2)
+
+
+class TestModuleSummaryOtherChartsTaxonCount(FastTenantTestCase):
+    """Division, origin and endemism charts count the taxa of the group when
+    the taxon count option is enabled, and occurrences otherwise."""
+
+    def setUp(self):
+        self.ms = ModuleSummary()
+        self.group = _species_group('Fish')
+        with_records = _accepted(
+            scientific_name='Has Records',
+            additional_data={'Division': 'A'})
+        no_records = _accepted(
+            scientific_name='No Records',
+            additional_data={'Division': 'A'})
+        for taxon in (with_records, no_records):
+            TaxonGroupTaxonomyF.create(taxongroup=self.group, taxonomy=taxon)
+        for _ in range(3):
+            BiologicalCollectionRecordF.create(taxonomy=with_records)
+
+    def tearDown(self):
+        _set_conservation_status_use_taxon_count(False)
+
+    def _totals(self):
+        totals = {}
+        for chart in ('division', 'origin', 'endemism'):
+            self.group.chart_data = chart
+            data = self.ms.module_summary_data(self.group)[chart]
+            if chart == 'division':
+                totals[chart] = {
+                    row['taxonomy__additional_data__Division']: row['count']
+                    for row in data
+                }
+            else:
+                totals[chart] = sum(data.values())
+        return totals
+
+    def test_enabled_counts_taxa(self):
+        _set_conservation_status_use_taxon_count(True)
+        self.assertEqual(
+            self._totals(),
+            {'division': {'A': 2}, 'origin': 2, 'endemism': 2})
+
+    def test_disabled_counts_occurrences(self):
+        _set_conservation_status_use_taxon_count(False)
+        self.assertEqual(
+            self._totals(),
+            {'division': {'A': 3}, 'origin': 3, 'endemism': 3})
