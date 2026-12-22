@@ -20,7 +20,6 @@ from bims.enums.taxonomic_group_category import TaxonomicGroupCategory
 from bims.cache import get_cache, LANDING_PAGE_MODULE_SUMMARY_CACHE, set_cache
 from bims.templatetags.site import is_fada_site
 
-from sass.models.site_visit_taxon import SiteVisitTaxon
 from sass.models.site_visit import SiteVisit
 
 
@@ -61,11 +60,14 @@ class ModuleSummary(APIView):
 
         # Check the chart data type and add corresponding summary data
         if taxon_group.chart_data == 'division':
-            summary['division'] = self.get_division_summary(collections)
+            summary['division'] = self.get_division_summary(
+                collections, taxon_group=taxon_group)
         elif taxon_group.chart_data == 'origin':
-            summary['origin'] = self.get_origin_summary(collections)
+            summary['origin'] = self.get_origin_summary(
+                collections, taxon_group=taxon_group)
         elif taxon_group.chart_data == 'endemism':
-            summary['endemism'] = self.get_endemism_summary(collections)
+            summary['endemism'] = self.get_endemism_summary(
+                collections, taxon_group=taxon_group)
         elif taxon_group.chart_data == 'sass':
             summary.update(self.get_sass_summary())
         else:
@@ -88,6 +90,7 @@ class ModuleSummary(APIView):
         summary['total_site'] = collections.distinct('site').count()
         summary['total_site_visit'] = collections.distinct('survey').count()
         if preferences.SiteSetting.conservation_status_chart_use_taxon_count:
+            summary['total_taxa'] = taxon_group.taxonomies.distinct().count()
             summary['total_species'] = taxon_group.taxonomies.filter(
                 rank='SPECIES'
             ).distinct().count()
@@ -130,76 +133,95 @@ class ModuleSummary(APIView):
             )
         return qs.count()
 
-    def get_division_summary(self, collections):
+    def _chart_source(self, collections, taxon_group):
         """
-        Returns division summary data from the provided collections
+        Returns what a chart counts: the queryset, the path from it to the
+        taxonomy, and the count annotation.
         """
-        return collections.values(
-            'taxonomy__additional_data__Division').annotate(
-            count=Count('taxonomy__additional_data__Division')
-        ).values('taxonomy__additional_data__Division', 'count')
+        if (
+            taxon_group is not None and
+            preferences.SiteSetting.conservation_status_chart_use_taxon_count
+        ):
+            return taxon_group.taxonomies.all(), '', Count('id', distinct=True)
+        return collections, 'taxonomy__', Count('id')
 
-    def get_origin_summary(self, collections):
+    def get_division_summary(self, collections, taxon_group=None):
         """
-        Returns origin summary data from the provided collections
+        Returns division summary data for the collections or group taxa
         """
-        origin_data = collections.annotate(
+        queryset, prefix, count = self._chart_source(collections, taxon_group)
+        field = f'{prefix}additional_data__Division'
+        # The landing page reads the taxonomy__ key for both sources
+        if prefix:
+            count = Count(field)
+        rows = queryset.values(field).annotate(count=count).order_by()
+        return [
+            {
+                'taxonomy__additional_data__Division': row[field],
+                'count': row['count']
+            } for row in rows
+        ]
+
+    def get_origin_summary(self, collections, taxon_group=None):
+        """
+        Returns origin summary data for the collections or group taxa
+        """
+        queryset, prefix, count = self._chart_source(collections, taxon_group)
+        origin_data = queryset.annotate(
             origin_value=Coalesce(
                 Case(
-                    When(taxonomy__origin__isnull=True, then=Value('Unknown')),
-                    default=F('taxonomy__origin__category')
+                    When(**{f'{prefix}origin__isnull': True},
+                         then=Value('Unknown')),
+                    default=F(f'{prefix}origin__category')
                 ),
                 Value('Unknown')
             )
         ).values('origin_value').annotate(
-            count=Count('origin_value')
-        ).values_list('origin_value', 'count')
+            count=count
+        ).order_by().values_list('origin_value', 'count')
 
         return dict(origin_data)
 
-    def get_endemism_summary(self, collections):
+    def get_endemism_summary(self, collections, taxon_group=None):
         """
-        Returns endemism summary data from the provided collections
+        Returns endemism summary data for the collections or group taxa
         """
-        rows = collections.annotate(
+        queryset, prefix, count = self._chart_source(collections, taxon_group)
+        rows = queryset.annotate(
             value=Case(
-                When(taxonomy__endemism__isnull=False,
-                     then=F('taxonomy__endemism__name')),
+                When(**{f'{prefix}endemism__isnull': False},
+                     then=F(f'{prefix}endemism__name')),
                 default=Value('Unknown')
             ),
             endemism_order=Case(
-                When(taxonomy__endemism__isnull=False,
-                     then=F('taxonomy__endemism__display_order')),
+                When(**{f'{prefix}endemism__isnull': False},
+                     then=F(f'{prefix}endemism__display_order')),
                 default=Value(9999),
                 output_field=IntegerField()
             )
         ).values('value').annotate(
-            count=Count('value'),
+            count=count,
             min_order=Min('endemism_order')
         ).order_by('min_order').values_list('value', 'count')
         return dict(rows)
 
     def get_sass_summary(self):
         """
-        Returns sass summary data
+        Returns sass summary data: the number of SASS assessments
+        in each ecological category
         """
-        site_visit_ecological = SiteVisitTaxon.objects.filter(
-            **{
-                'site_visit__sitevisitecologicalcondition__'
-                'ecological_condition__isnull': False,
-            }
+        category = (
+            'sitevisitecologicalcondition__ecological_condition__category')
+        colour = (
+            'sitevisitecologicalcondition__ecological_condition__colour')
+        site_visit_ecological = SiteVisit.objects.filter(
+            sitevisitecologicalcondition__ecological_condition__isnull=False
         ).annotate(
-            value=F('site_visit__'
-                    'sitevisitecologicalcondition__'
-                    'ecological_condition__category')
-        ).values('value').annotate(
-            count=Count('value'),
-            color=F('site_visit__'
-                    'sitevisitecologicalcondition__'
-                    'ecological_condition__colour')
-        ).values('value', 'count', 'color').order_by(
-            'value'
-        )
+            value=F(category),
+            color=F(colour)
+        ).values('value', 'color').annotate(
+            count=Count('id', distinct=True)
+        ).order_by('value')
         return {
             'ecological_data' : list(site_visit_ecological),
             'total_sass': SiteVisit.objects.all().count()

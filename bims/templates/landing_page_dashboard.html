@@ -23,6 +23,7 @@
             legend: {
                 display: false
             },
+            tooltips: summaryChartTooltips(data),
         };
         if (typeof onSegmentClick === 'function') {
             options.onClick = function (event, activeElements) {
@@ -130,19 +131,19 @@
         $moduleInfoContainer.append(
             `<p class="module-info" style="margin-bottom: 0; font-size: {{ custom_theme.summary_font_size_px }}px; text-transform:{{ custom_theme.summary_text_case|default:'none' }}; color: {% firstof custom_theme.summary_text_color custom_theme.main_accent_color '#000000' %}; font-family: {% firstof custom_theme.summary_font.font_stack 'inherit' %}"><span class="module-numbers">${getNumberWithCommas(totalRecords)}</span> Records</p>`
         )
+        $moduleInfoContainer.append(
+            `<p class="module-info" style="margin-top: 0; margin-bottom: 0;font-size: {{ custom_theme.summary_font_size_px }}px; text-transform:{{ custom_theme.summary_text_case|default:'none' }}; color: {% firstof custom_theme.summary_text_color custom_theme.main_accent_color '#000000' %}; font-family: {% firstof custom_theme.summary_font.font_stack 'inherit' %}"><span class="module-numbers">${getNumberWithCommas(totalSite)}</span> ${locationSiteNamePlural}</p>`
+        )
+        if (conservationStatusUsesTaxonCount && moduleData.hasOwnProperty('total_taxa')) {
+            $moduleInfoContainer.append(
+                `<p class="module-info" style="margin-top: 0; margin-bottom: 0;font-size: {{ custom_theme.summary_font_size_px }}px; text-transform:{{ custom_theme.summary_text_case|default:'none' }}; color: {% firstof custom_theme.summary_text_color custom_theme.main_accent_color '#000000' %}; font-family: {% firstof custom_theme.summary_font.font_stack 'inherit' %}"><span class="module-numbers">${getNumberWithCommas(moduleData['total_taxa'])}</span> Taxa</p>`
+            )
+        }
         if (conservationStatusUsesTaxonCount && moduleData.hasOwnProperty('total_species')) {
             $moduleInfoContainer.append(
                 `<p class="module-info" style="margin-top: 0; margin-bottom: 0;font-size: {{ custom_theme.summary_font_size_px }}px; text-transform:{{ custom_theme.summary_text_case|default:'none' }}; color: {% firstof custom_theme.summary_text_color custom_theme.main_accent_color '#000000' %}; font-family: {% firstof custom_theme.summary_font.font_stack 'inherit' %}"><span class="module-numbers">${getNumberWithCommas(moduleData['total_species'])}</span> Species</p>`
             )
         }
-        if (conservationStatusUsesTaxonCount && moduleData.hasOwnProperty('total_subspecies')) {
-            $moduleInfoContainer.append(
-                `<p class="module-info" style="margin-top: 0; margin-bottom: 0;font-size: {{ custom_theme.summary_font_size_px }}px; text-transform:{{ custom_theme.summary_text_case|default:'none' }}; color: {% firstof custom_theme.summary_text_color custom_theme.main_accent_color '#000000' %}; font-family: {% firstof custom_theme.summary_font.font_stack 'inherit' %}"><span class="module-numbers">${getNumberWithCommas(moduleData['total_subspecies'])}</span> Subspecies</p>`
-            )
-        }
-        $moduleInfoContainer.append(
-            `<p class="module-info" style="margin-top: 0; margin-bottom: 0;font-size: {{ custom_theme.summary_font_size_px }}px; text-transform:{{ custom_theme.summary_text_case|default:'none' }}; color: {% firstof custom_theme.summary_text_color custom_theme.main_accent_color '#000000' %}; font-family: {% firstof custom_theme.summary_font.font_stack 'inherit' %}"><span class="module-numbers">${getNumberWithCommas(totalSite)}</span> ${locationSiteNamePlural}</p>`
-        )
         if (!hideSiteVisits) {
             $moduleInfoContainer.append(
                 `<p class="module-info" style="margin-top: 0;font-size: {{ custom_theme.summary_font_size_px }}px; text-transform:{{ custom_theme.summary_text_case|default:'none' }}; color: {% firstof custom_theme.summary_text_color custom_theme.main_accent_color '#000000' %}; font-family: {% firstof custom_theme.summary_font.font_stack 'inherit' %}"><span class="module-numbers">${getNumberWithCommas(totalSiteVisit)}</span> Site Visits</p>`

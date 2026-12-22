@@ -3,6 +3,7 @@
 </div>
 
 <script>
+    const conservationStatusUsesTaxonCount = {% if preferences.SiteSetting.conservation_status_chart_use_taxon_count %}true{% else %}false{% endif %};
 
     function getNumberWithCommas(number) {
         try {
@@ -21,6 +22,7 @@
                 legend: {
                     display: false
                 },
+                tooltips: summaryChartTooltips(data),
             }
         });
     }
@@ -109,6 +111,16 @@
         $moduleInfoContainer.append(
             `<p class="module-info" style="margin-top: 0; margin-bottom: 0;"><span class="module-numbers">${getNumberWithCommas(totalSite)}</span> ${locationSiteNamePlural}</p>`
         )
+        if (conservationStatusUsesTaxonCount && moduleData.hasOwnProperty('total_taxa')) {
+            $moduleInfoContainer.append(
+                `<p class="module-info" style="margin-top: 0; margin-bottom: 0;"><span class="module-numbers">${getNumberWithCommas(moduleData['total_taxa'])}</span> Taxa</p>`
+            )
+        }
+        if (conservationStatusUsesTaxonCount && moduleData.hasOwnProperty('total_species')) {
+            $moduleInfoContainer.append(
+                `<p class="module-info" style="margin-top: 0; margin-bottom: 0;"><span class="module-numbers">${getNumberWithCommas(moduleData['total_species'])}</span> Species</p>`
+            )
+        }
         if (!hideSiteVisits) {
             $moduleInfoContainer.append(
                 `<p class="module-info" style="margin-top: 0;"><span class="module-numbers">${getNumberWithCommas(totalSiteVisit)}</span> Site Visits</p>`
