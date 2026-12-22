@@ -20,7 +20,6 @@ from bims.enums.taxonomic_group_category import TaxonomicGroupCategory
 from bims.cache import get_cache, LANDING_PAGE_MODULE_SUMMARY_CACHE, set_cache
 from bims.templatetags.site import is_fada_site
 
-from sass.models.site_visit_taxon import SiteVisitTaxon
 from sass.models.site_visit import SiteVisit
 
 
@@ -208,25 +207,21 @@ class ModuleSummary(APIView):
 
     def get_sass_summary(self):
         """
-        Returns sass summary data
+        Returns sass summary data: the number of SASS assessments
+        in each ecological category
         """
-        site_visit_ecological = SiteVisitTaxon.objects.filter(
-            **{
-                'site_visit__sitevisitecologicalcondition__'
-                'ecological_condition__isnull': False,
-            }
+        category = (
+            'sitevisitecologicalcondition__ecological_condition__category')
+        colour = (
+            'sitevisitecologicalcondition__ecological_condition__colour')
+        site_visit_ecological = SiteVisit.objects.filter(
+            sitevisitecologicalcondition__ecological_condition__isnull=False
         ).annotate(
-            value=F('site_visit__'
-                    'sitevisitecologicalcondition__'
-                    'ecological_condition__category')
-        ).values('value').annotate(
-            count=Count('value'),
-            color=F('site_visit__'
-                    'sitevisitecologicalcondition__'
-                    'ecological_condition__colour')
-        ).values('value', 'count', 'color').order_by(
-            'value'
-        )
+            value=F(category),
+            color=F(colour)
+        ).values('value', 'color').annotate(
+            count=Count('id', distinct=True)
+        ).order_by('value')
         return {
             'ecological_data' : list(site_visit_ecological),
             'total_sass': SiteVisit.objects.all().count()

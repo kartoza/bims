@@ -23,6 +23,7 @@
             legend: {
                 display: false
             },
+            tooltips: summaryChartTooltips(data),
         };
         if (typeof onSegmentClick === 'function') {
             options.onClick = function (event, activeElements) {

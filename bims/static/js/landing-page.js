@@ -64,6 +64,7 @@ function createSummaryChart(data){
     let bColor;
     let labels = [];
     let dataChart = [];
+    let tooltipUnit = null;
     if(data.hasOwnProperty('conservation-status')){
         labels = Object.keys(data['conservation-status']['chart_data'])
         dataChart = Object.values(data['conservation-status']['chart_data']);
@@ -127,6 +128,7 @@ function createSummaryChart(data){
             labels.push(ecologicalCategory[ecologicalData['value']]);
             dataChart.push(ecologicalData['count']);
         });
+        tooltipUnit = 'assessment';
         bColor = [
             '#0000ff',
             '#008000',
@@ -141,8 +143,29 @@ function createSummaryChart(data){
         datasets: [{
             data: dataChart,
             backgroundColor: bColor,
-            borderWidth: 1
+            borderWidth: 1,
+            tooltipUnit: tooltipUnit
         }]
+    };
+}
+
+function summaryChartTooltips(chartData) {
+    const unit = chartData && chartData.datasets[0].tooltipUnit;
+    if (!unit) {
+        return {};
+    }
+    // Kept on short lines, the tooltip cannot be wider than the small chart
+    return {
+        displayColors: false,
+        callbacks: {
+            title: function (items, data) {
+                return data.labels[items[0].index];
+            },
+            label: function (item, data) {
+                const count = data.datasets[item.datasetIndex].data[item.index];
+                return `${count.toLocaleString('en-US')} SASS ${unit}${count === 1 ? '' : 's'}`;
+            }
+        }
     };
 }
 

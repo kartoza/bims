@@ -30,6 +30,12 @@ from bims.tests.model_factories import (
     BiologicalCollectionRecordF,
     IUCNStatusF,
 )
+from sass.models.sass_ecological_category import SassEcologicalCategory
+from sass.models.site_visit_ecological_condition import (
+    SiteVisitEcologicalCondition,
+)
+from sass.models.site_visit_taxon import SiteVisitTaxon
+from sass.tests.model_factories import SiteVisitF
 
 
 def _accepted(**kwargs):
@@ -530,3 +536,24 @@ class TestModuleSummaryOtherChartsTaxonCount(FastTenantTestCase):
         self.assertEqual(
             self._totals(),
             {'division': {'A': 3}, 'origin': 3, 'endemism': 3})
+
+
+class TestModuleSummarySassChart(FastTenantTestCase):
+    """The SASS chart counts assessments, not taxon records."""
+
+    def test_counts_assessments_per_category(self):
+        condition = SassEcologicalCategory.objects.create(
+            category='A', colour='#000000')
+        for records in (3, 0):
+            site_visit = SiteVisitF.create()
+            SiteVisitEcologicalCondition.objects.create(
+                site_visit=site_visit, ecological_condition=condition)
+            for _ in range(records):
+                SiteVisitTaxon.objects.create(
+                    site_visit=site_visit,
+                    taxonomy=_accepted(),
+                    site=site_visit.location_site)
+
+        self.assertEqual(
+            ModuleSummary().get_sass_summary()['ecological_data'],
+            [{'value': 'A', 'color': '#000000', 'count': 2}])
