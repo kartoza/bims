@@ -15,7 +15,10 @@ from rest_framework import serializers
 from bims.models.location_site import LocationSite
 from rest_framework.response import Response
 
-from bims.api_views.search import CollectionSearch
+from bims.api_views.search import (
+    CollectionSearch,
+    ecosystem_type_query
+)
 from bims.models.water_temperature import WaterTemperature
 from bims.utils.api_view import BimsApiView
 from bims.models.chemical_record import ChemicalRecord
@@ -137,7 +140,7 @@ class SearchModule(CollectionSearch):
 
         if self.ecosystem_type:
             self.sites = self.sites.filter(
-                ecosystem_type__in=self.ecosystem_type
+                ecosystem_type_query(self.ecosystem_type)
             )
 
         self.annotate()

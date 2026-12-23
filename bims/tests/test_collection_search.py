@@ -16,7 +16,8 @@ from bims.tests.model_factories import (
     RiverF,
     VernacularNameF, UserF, GroupF, TaxonGroupF
 )
-from bims.api_views.search import CollectionSearch
+from bims.api_views.search import CollectionSearch, ecosystem_type_query
+from bims.models.location_site import LocationSite
 
 
 class TestCollectionSearch(TestCase):
@@ -384,3 +385,23 @@ class TestMetagroupSearch(TestCase):
         filters = {'mg': '{},{}'.format(self.metagroup.id, self.other_metagroup.id)}
         results = CollectionSearch(filters).process_search()
         self.assertEqual(results.count(), 2)
+
+
+class TestEcosystemTypeQuery(TestCase):
+    """Unspecified matches every site without a known ecosystem type."""
+
+    def test_unspecified_includes_sites_without_a_known_type(self):
+        sites = {
+            value: LocationSiteF.create(ecosystem_type=value).id
+            for value in (None, '', 'Rivers', 'River', 'Wetland')
+        }
+
+        def matching(types):
+            return set(LocationSite.objects.filter(
+                ecosystem_type_query(types), id__in=sites.values()
+            ).values_list('id', flat=True))
+
+        self.assertEqual(
+            matching(['River', '']),
+            {sites[None], sites[''], sites['Rivers'], sites['River']})
+        self.assertEqual(matching(['River']), {sites['River']})
