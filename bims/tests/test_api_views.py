@@ -226,12 +226,14 @@ class TestApiView(FastTenantTestCase):
             taxonomy=taxon_species_1,
             survey=survey,
             site=self.location_site,
+            module_group=taxon_group_1,
         )
 
         bio2 = BiologicalCollectionRecordF.create(
             taxonomy=taxon_species_1,
             survey=survey,
             site=self.location_site,
+            module_group=taxon_group_1,
         )
 
         module_summary = ModuleSummary()

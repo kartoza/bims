@@ -12,6 +12,7 @@
 - total_species / total_subspecies breakdown is only added when that
   setting is enabled
 """
+import datetime
 from unittest.mock import patch
 
 from django_tenants.test.cases import FastTenantTestCase
@@ -314,8 +315,10 @@ class TestModuleSummarySpeciesSubspeciesBreakdown(FastTenantTestCase):
             TaxonGroupTaxonomyF.create(taxongroup=self.group, taxonomy=taxon)
 
         # Multiple occurrence records per taxon to prove distinct counting
-        BiologicalCollectionRecordF.create(taxonomy=self.species_taxon)
-        BiologicalCollectionRecordF.create(taxonomy=self.species_taxon)
+        BiologicalCollectionRecordF.create(
+            taxonomy=self.species_taxon, module_group=self.group)
+        BiologicalCollectionRecordF.create(
+            taxonomy=self.species_taxon, module_group=self.group)
         BiologicalCollectionRecordF.create(taxonomy=self.subspecies_taxon)
         BiologicalCollectionRecordF.create(taxonomy=self.genus_taxon)
 
@@ -506,7 +509,8 @@ class TestModuleSummaryOtherChartsTaxonCount(FastTenantTestCase):
         for taxon in (with_records, no_records):
             TaxonGroupTaxonomyF.create(taxongroup=self.group, taxonomy=taxon)
         for _ in range(3):
-            BiologicalCollectionRecordF.create(taxonomy=with_records)
+            BiologicalCollectionRecordF.create(
+                taxonomy=with_records, module_group=self.group)
 
     def tearDown(self):
         _set_conservation_status_use_taxon_count(False)
@@ -557,3 +561,34 @@ class TestModuleSummarySassChart(FastTenantTestCase):
         self.assertEqual(
             ModuleSummary().get_sass_summary()['ecological_data'],
             [{'value': 'A', 'color': '#000000', 'count': 2}])
+
+
+class TestModuleSummaryPublicModuleRecords(FastTenantTestCase):
+    """The records are the ones an anonymous map search of the module finds."""
+
+    def test_counts_only_public_records_of_the_module(self):
+        group = _species_group('Fish')
+        taxon = _accepted(scientific_name='Fish taxon')
+        TaxonGroupTaxonomyF.create(taxongroup=group, taxonomy=taxon)
+        today = datetime.date.today()
+        later = today + datetime.timedelta(days=30)
+
+        def record(**kwargs):
+            kwargs.setdefault('module_group', group)
+            kwargs.setdefault('taxonomy', taxon)
+            return BiologicalCollectionRecordF.create(**kwargs)
+
+        record(data_type='')
+        record(data_type='public')
+        record(end_embargo_date=today)
+        # Module record whose taxon is not in the taxon list of the group
+        record(taxonomy=_accepted(scientific_name='Unlisted'))
+
+        record(data_type='private')
+        record(data_type='sensitive')
+        record(end_embargo_date=later)
+        record(module_group=None)
+        record(module_group=_species_group('Birds'))
+
+        self.assertEqual(
+            ModuleSummary().module_summary_data(group)['total'], 4)
