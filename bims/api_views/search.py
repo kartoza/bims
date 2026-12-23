@@ -16,6 +16,8 @@ from django.db.models.functions import Length
 
 from preferences import preferences
 
+from bims.enums.ecosystem_type import ECOSYSTEM_TYPE_CHOICES
+
 from bims.models.chemical_record import ChemicalRecord
 
 from bims.models.water_temperature import WaterTemperature
@@ -157,6 +159,18 @@ class CollectionSearchAPIView(BimsApiView):
 
 # Above this many sites a polygon filter is kept as a subquery
 POLYGON_SITE_ID_LIMIT = 50000
+
+
+def ecosystem_type_query(ecosystem_types):
+    """
+    Query location sites by ecosystem type. An empty string stands for
+    Unspecified, which covers every site without a known type.
+    """
+    query = Q(ecosystem_type__in=ecosystem_types)
+    if '' in ecosystem_types:
+        known_types = [choice for choice, _ in ECOSYSTEM_TYPE_CHOICES]
+        query |= ~Q(ecosystem_type__in=known_types)
+    return query
 
 
 class CollectionSearch(object):
@@ -1002,11 +1016,11 @@ class CollectionSearch(object):
             if ecosystem_types:
                 if not isinstance(filtered_location_sites, QuerySet):
                     filtered_location_sites = LocationSite.objects.filter(
-                        ecosystem_type__in=ecosystem_types
+                        ecosystem_type_query(ecosystem_types)
                     )
                 else:
                     filtered_location_sites = filtered_location_sites.filter(
-                        ecosystem_type__in=ecosystem_types
+                        ecosystem_type_query(ecosystem_types)
                     )
             else:
                 filtered_location_sites = LocationSite.objects.none()
@@ -1178,7 +1192,7 @@ class CollectionSearch(object):
 
                 if preferences.SiteSetting.enable_ecosystem_type and self.ecosystem_type:
                     location_sites_filter = location_sites_filter.filter(
-                        ecosystem_type__in=self.ecosystem_type
+                        ecosystem_type_query(self.ecosystem_type)
                     )
             self.location_sites_raw_query = location_sites_filter.annotate(
                 site_id=F('id')).values(
@@ -1304,8 +1318,8 @@ class CollectionSearch(object):
             sites_without_occurrences = LocationSite.objects.exclude(
                 id__in=sites.values('site_id')
             ).filter(
-                site_code__icontains=self.search_query,
-                ecosystem_type__in=self.ecosystem_type
+                ecosystem_type_query(self.ecosystem_type),
+                site_code__icontains=self.search_query
             )
             if self.filtered_location_sites is not None:
                 sites_without_occurrences = sites_without_occurrences.filter(
