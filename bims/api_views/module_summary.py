@@ -1,10 +1,12 @@
+import datetime
+
 from django.db import connection
 from django.db.models.functions import Coalesce
 from preferences import preferences
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from allauth.utils import get_user_model
-from django.db.models import Count, F, Case, When, Value, Q, Subquery, IntegerField, Min
+from django.db.models import Count, F, Case, When, Value, Q, IntegerField, Min
 from sorl.thumbnail import get_thumbnail
 
 from bims.enums import TaxonomicStatus
@@ -52,10 +54,15 @@ class ModuleSummary(APIView):
         """
         summary = {}
 
-        taxonomies_subquery = taxon_group.taxonomies.values_list('id', flat=True)
-
+        # Same records as an anonymous map search of this module. The summary
+        # is cached for everyone, so it must only hold public records.
+        today = datetime.date.today()
         collections = BiologicalCollectionRecord.objects.filter(
-            taxonomy__in=Subquery(taxonomies_subquery)
+            Q(end_embargo_date__isnull=True) |
+            Q(end_embargo_date__lte=today) |
+            Q(start_embargo_date__gt=today),
+            Q(data_type='') | Q(data_type='public'),
+            module_group=taxon_group
         )
 
         # Check the chart data type and add corresponding summary data
