@@ -207,7 +207,8 @@
             });
         }
 
-        // Start fetching
-        fetchModuleSummary();
+        // The chart functions are in landing-page.js, which is loaded further
+        // down the page, so wait for it before fetching
+        $(fetchModuleSummary);
     }
 </script>
