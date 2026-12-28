@@ -8,6 +8,7 @@ from django_tenants.test.cases import FastTenantTestCase
 from django_tenants.test.client import TenantClient
 from rest_framework.test import APIClient
 
+from bims.models.download_request import DownloadRequest
 from bims.tests.model_factories import (
     UserF,
 )
@@ -23,6 +24,12 @@ class TestDownloadSassView(FastTenantTestCase):
         self.client = TenantClient(self.tenant)
         self.csv_file = None
 
+    def _download_request_id(self):
+        return DownloadRequest.objects.create(
+            requester=self.user,
+            resource_type=DownloadRequest.CSV,
+        ).id
+
     def tearDown(self) -> None:
         if self.csv_file:
             if os.path.exists(self.csv_file):
@@ -37,6 +44,7 @@ class TestDownloadSassView(FastTenantTestCase):
         site_visit = SiteVisitF.create()
         response = self.client.get(
             f'/sass/download-sass-taxon-data/?siteVisitId={site_visit.id}'
+            f'&downloadRequestId={self._download_request_id()}'
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['message'], 'No SASS taxon data')
@@ -59,6 +67,7 @@ class TestDownloadSassView(FastTenantTestCase):
         )
         response = self.client.get(
             f'/sass/download-sass-taxon-data/?siteVisitId={site_visit.id}'
+            f'&downloadRequestId={self._download_request_id()}'
         )
         self.assertEqual(response.status_code, 200)
         response_data = response.json()

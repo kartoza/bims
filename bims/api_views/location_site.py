@@ -19,7 +19,10 @@ from rest_framework.views import APIView
 from rest_framework.generics import ListAPIView
 
 from bims.api_views.merge_sites import IsSuperUser
-from bims.models.download_request import DownloadRequest
+from bims.models.download_request import (
+    DownloadRequest,
+    get_own_download_request,
+)
 from bims.models.location_site import LocationSite
 from bims.serializers.location_site_serializer import (
     LocationSiteSerializer,
@@ -304,15 +307,17 @@ class GbifIdsDownloader(APIView):
                 raise
             pass
 
-        try:
-            download_request = DownloadRequest.objects.get(
-                id=download_request_id
-            )
-        except DownloadRequest.DoesNotExist:
+        download_request = get_own_download_request(
+            request.user,
+            download_request_id,
+            resource_type__in=DownloadRequest.DATA_TYPES,
+            resource_name='GBIF ids',
+        )
+        if not download_request:
             return Response({
                 'status': 'failed',
                 'message': 'Download request does not exist'
-            })
+            }, status=404)
 
         if os.path.exists(path_file) and download_request.approved:
             send_csv_via_email.delay(

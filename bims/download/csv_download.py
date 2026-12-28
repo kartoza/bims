@@ -39,6 +39,7 @@ class CsvDownload(APIView):
     def get(self, request, *args):
         from bims.models.download_request import (
             DownloadRequest,
+            get_own_download_request,
             normalize_download_params,
             params_from_dashboard_url,
         )
@@ -69,15 +70,17 @@ class CsvDownload(APIView):
 
         path_file = os.path.join(path_folder, filename)
 
-        try:
-            download_request = DownloadRequest.objects.get(
-                id=download_request_id
-            )
-        except DownloadRequest.DoesNotExist:
+        download_request = get_own_download_request(
+            request.user,
+            download_request_id,
+            resource_type__in=DownloadRequest.DATA_TYPES,
+            resource_name='Occurrence Data',
+        )
+        if not download_request:
             return Response({
                 'status': 'failed',
                 'message': 'Download request does not exist'
-            })
+            }, status=404)
 
         parsed_path_file, parsed_params_dict = params_from_dashboard_url(
             download_request

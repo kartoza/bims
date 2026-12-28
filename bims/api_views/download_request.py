@@ -22,6 +22,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 
 from bims.models.download_request import (
+    STAFF_APPROVAL_RESOURCE_NAMES,
     DownloadRequest,
     DownloadRequestPurpose
 )
@@ -55,7 +56,10 @@ class DownloadRequestApi(APIView):
         site_id = request.POST.get('site_id', '')
         taxon_id = request.POST.get('taxon_id', '')
         notes = request.POST.get('notes', '')
-        auto_approved = request.POST.get('auto_approved', 'False').lower() == 'true'
+        auto_approved = (
+            request.POST.get('auto_approved', 'False').lower() == 'true'
+            and resource_name not in STAFF_APPROVAL_RESOURCE_NAMES
+        )
         location_site = None
         taxon = None
         success = False

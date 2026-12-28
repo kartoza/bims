@@ -254,7 +254,7 @@ def download_taxa_list(request):
     if not request.user.is_authenticated:
         return HttpResponseForbidden('Not logged in')
 
-    from bims.models.download_request import DownloadRequest
+    from bims.models.download_request import get_own_download_request
 
     output = request.GET.get('output', 'csv')
 
@@ -281,9 +281,10 @@ def download_taxa_list(request):
     path_file = os.path.join(path_folder, filename)
     order_by = request.GET.get('orderBy', None)
 
-    dr = DownloadRequest.objects.get(
-        id=download_request_id
-    )
+    dr = get_own_download_request(request.user, download_request_id)
+    if not dr:
+        return JsonResponse(
+            {'error': 'Download request does not exist'}, status=404)
     dr.request_category = f'Taxa List - {taxon_group.name}'
     dr.save()
 
@@ -319,7 +320,7 @@ def download_checklist_snapshot(request):
     if not request.user.is_authenticated:
         return HttpResponseForbidden('Not logged in')
 
-    from bims.models.download_request import DownloadRequest
+    from bims.models.download_request import get_own_download_request
     from bims.models.checklist_version import ChecklistVersion
     from bims.tasks.download_taxa_list import (
         download_checklist_snapshot_task,
@@ -349,7 +350,10 @@ def download_checklist_snapshot(request):
     path_folder = os.path.join(settings.MEDIA_ROOT, folder)
     path_file = os.path.join(path_folder, filename)
 
-    dr = DownloadRequest.objects.get(id=download_request_id)
+    dr = get_own_download_request(request.user, download_request_id)
+    if not dr:
+        return JsonResponse(
+            {'error': 'Download request does not exist'}, status=404)
     dr.request_category = f'{version.taxon_group.name} v{version.version} Taxa List'
     dr.save()
 

@@ -23,7 +23,10 @@ from bims.models import LocationContext
 from bims.models.taxonomy import Taxonomy
 from bims.scripts.collection_csv_keys import PARK_OR_MPA_NAME
 from bims.utils.domain import get_current_domain
-from bims.models.download_request import DownloadRequest
+from bims.models.download_request import (
+    DownloadRequest,
+    get_own_download_request,
+)
 from bims.serializers.checklist_serializer import (
     ChecklistSerializer,
     ChecklistPDFSerializer
@@ -453,9 +456,15 @@ class DownloadChecklistAPIView(APIView):
         if not download_request_id:
             raise Http404('Missing download request id')
 
-        download_request = DownloadRequest.objects.get(
-            id=download_request_id
+        download_request = get_own_download_request(
+            request.user,
+            download_request_id,
+            resource_type__in=(
+                DownloadRequest.DATA_TYPES + [DownloadRequest.PDF]),
+            resource_name='Checklist',
         )
+        if not download_request:
+            raise Http404('Download request does not exist')
 
         if download_request.request_file and download_request.approved:
             send_csv_via_email.delay(

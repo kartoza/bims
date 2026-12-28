@@ -16,6 +16,10 @@ from sass.tasks.download_sass_data_site import (
 )
 from bims.enums.taxonomic_group_category import TaxonomicGroupCategory
 from bims.tasks.email_csv import send_csv_via_email
+from bims.models.download_request import (
+    DownloadRequest,
+    get_own_download_request,
+)
 
 FAILED_STATUS = 'failed'
 SUCCESS_STATUS = 'success'
@@ -67,10 +71,22 @@ def get_filename(uri, additional_parameter):
     return path_file, filename
 
 
+def _has_download_request(request):
+    return get_own_download_request(
+        request.user,
+        request.GET.get('downloadRequestId', ''),
+        resource_type__in=DownloadRequest.DATA_TYPES,
+    ) is not None
+
+
 def download_sass_data_site(request, **kwargs):
     """
     Download all sass data by site id
     """
+    if not _has_download_request(request):
+        return JsonResponse(
+            get_response(FAILED_STATUS, 'Download request does not exist'),
+            status=404)
     filters = request.GET
     search = CollectionSearch(
         filters,
@@ -118,6 +134,10 @@ def download_sass_summary_data(request):
     """
     Download sass data summary
     """
+    if not _has_download_request(request):
+        return JsonResponse(
+            get_response(FAILED_STATUS, 'Download request does not exist'),
+            status=404)
     filters = request.GET
     search = CollectionSearch(
         filters,
@@ -165,6 +185,10 @@ def download_sass_taxon_data(request, **kwargs):
     """
     Download all sass data taxon
     """
+    if not _has_download_request(request):
+        return JsonResponse(
+            get_response(FAILED_STATUS, 'Download request does not exist'),
+            status=404)
     csv_name = request.GET.get('csvName')
     site_visit_id = request.GET.get('siteVisitId')
     site_visit = get_object_or_404(SiteVisit, id=site_visit_id)

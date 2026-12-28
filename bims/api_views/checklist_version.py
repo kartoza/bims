@@ -423,6 +423,7 @@ class ChecklistVersionExportView(APIView):
                 dr = DownloadRequest.objects.get(
                     id=download_request_id,
                     requester=request.user,
+                    resource_type=DownloadRequest.ZIP,
                 )
             except DownloadRequest.DoesNotExist:
                 return Response({'detail': 'Download request not found.'}, status=404)

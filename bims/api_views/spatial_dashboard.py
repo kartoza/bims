@@ -25,6 +25,10 @@ from bims.tasks.spatial_dashboard import (
     spatial_dashboard_species_download,
     spatial_dashboard_national_cons_status,
 )
+from bims.models.download_request import (
+    DownloadRequest,
+    get_own_download_request,
+)
 from bims.utils.search_process import get_or_create_search_process
 
 
@@ -118,6 +122,18 @@ class SpatialDashboardSummaryApiView(SpatialDashboardBaseApiView):
 class SpatialDashboardSpeciesDownloadApiView(SpatialDashboardBaseApiView):
     search_type = SPATIAL_DASHBOARD_SPECIES_DOWNLOAD
     task = spatial_dashboard_species_download
+
+    def get(self, request):
+        download_request = get_own_download_request(
+            request.user,
+            request.GET.get('downloadRequestId', ''),
+            resource_type__in=DownloadRequest.DATA_TYPES,
+            resource_name='Species List',
+        )
+        if not download_request:
+            return Response(
+                {'message': 'Download request does not exist'}, status=404)
+        return super().get(request)
 
 
 class SpatialDashboardNationalConsStatusApiView(SpatialDashboardBaseApiView):
