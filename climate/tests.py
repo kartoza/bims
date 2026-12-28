@@ -1,4 +1,6 @@
 import json
+import shutil
+import tempfile
 from datetime import date
 from decimal import Decimal
 from unittest import mock
@@ -7,7 +9,7 @@ from unittest.mock import MagicMock
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django_tenants.test.cases import FastTenantTestCase
 from django_tenants.test.client import TenantClient
@@ -32,6 +34,23 @@ from climate.views import (
     _build_historical_monthly_rainfall,
     _build_chart_payload,
 )
+
+
+class IsolatedMediaRootMixin:
+    """Keep search result files apart between parallel test workers.
+
+    The files are named after the request URL, which is the same in every
+    worker, so a shared MEDIA_ROOT lets them overwrite each other.
+    """
+
+    def setUp(self):
+        super().setUp()
+        media_root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, media_root, ignore_errors=True)
+        # FastTenantTestCase ignores override_settings used on the class.
+        overrides = override_settings(MEDIA_ROOT=media_root)
+        overrides.enable()
+        self.addCleanup(overrides.disable)
 
 
 class ClimateHelperFunctionsTests(FastTenantTestCase):
@@ -564,10 +583,12 @@ class ClimateDashboardMultipleSitesViewTests(FastTenantTestCase):
         self.assertTemplateUsed(response, 'climate/multi_site.html')
 
 
-class ClimateDashboardMultipleSitesApiViewTests(FastTenantTestCase):
+class ClimateDashboardMultipleSitesApiViewTests(
+        IsolatedMediaRootMixin, FastTenantTestCase):
     """Tests for the multi-site climate dashboard API view."""
 
     def setUp(self):
+        super().setUp()
         self.client = TenantClient(self.tenant)
         self.api_url = '/climate/dashboard-multi-sites-api/'
 
@@ -677,10 +698,12 @@ class ClimateDashboardMultipleSitesApiViewTests(FastTenantTestCase):
         self.assertEqual(codes, sorted(codes))
 
 
-class ClimateDashboardMultipleSitesSanparksTests(FastTenantTestCase):
+class ClimateDashboardMultipleSitesSanparksTests(
+        IsolatedMediaRootMixin, FastTenantTestCase):
     """Tests for park name in multi-site summary when site_code_generator is sanparks."""
 
     def setUp(self):
+        super().setUp()
         from bims.models.site_setting import SiteSetting
         self.client = TenantClient(self.tenant)
         self.api_url = '/climate/dashboard-multi-sites-api/'
