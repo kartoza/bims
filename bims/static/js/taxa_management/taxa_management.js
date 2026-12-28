@@ -618,7 +618,7 @@ export const taxaManagement = (() => {
         let initialPageSize = urlParams.get('page_size') ? parseInt(urlParams.get('page_size')) : 25;
         let initialSortOrder = urlParams.get('o') ? urlParams.get('o').replace('-', '') : 'canonical_name';
         let initialSortBy = urlParams.get('o') ? (urlParams.get('o').includes('-') ? '-' : '') : '';
-        let initialStart = (initialPage - 1) * 20;
+        let initialStart = (initialPage - 1) * initialPageSize;
 
 
         $('.download-button-container').show();
@@ -892,9 +892,17 @@ export const taxaManagement = (() => {
 
                 $('#approve-all-proposals-btn').hide();
 
-                $.ajax({
+                const fetchPage = (pageNumber) => $.ajax({
                     url: url,
-                    data: {o: orderParam, page: page, page_size: pageSize},
+                    data: {o: orderParam, page: pageNumber, page_size: pageSize},
+                    error: function (xhr) {
+                        if (xhr.status === 404 && pageNumber > 1) {
+                            settings._iDisplayStart = 0;
+                            currentUrl.searchParams.set('page', 1);
+                            window.history.replaceState({}, '', currentUrl);
+                            fetchPage(1);
+                        }
+                    },
                     success: function (response) {
                         loading.hide();
                         taxaData = response.results;
@@ -947,6 +955,7 @@ export const taxaManagement = (() => {
                         });
                     }
                 });
+                fetchPage(page);
             },
             "columns": tableColumns,
             "pageLength": initialPageSize,
