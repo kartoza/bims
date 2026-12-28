@@ -376,7 +376,7 @@ devweb-test:
 	@echo "------------------------------------------------------------------"
 	@echo "Running in DEVELOPMENT mode"
 	@echo "------------------------------------------------------------------"
-	@docker compose exec -T dev python manage.py test --keepdb --noinput
+	@docker compose exec -T dev python manage.py test --keepdb --noinput $(TEST_ARGS)
 
 build-devweb: db
 	@echo

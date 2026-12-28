@@ -30,8 +30,7 @@ DATABASES = {
 
 CACHES = {
     "default": {
-        "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
-        "LOCATION": "/var/tmp/django_cache",
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
     }
 }
 DJANGO_EASY_AUDIT_WATCH_MODEL_EVENTS = False
