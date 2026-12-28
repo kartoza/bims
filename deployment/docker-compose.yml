@@ -53,6 +53,8 @@ x-common-django:
     - CSRF_TRUSTED_ORIGINS=['https://bims-mothership.kartoza.com']
     - GBIF_USERNAME=${GBIF_USERNAME:-gbif_user}
     - GBIF_PASSWORD=${GBIF_PASSWORD:-gbif_pass}
+    - SENTRY_KEY=${SENTRY_KEY:-}
+    - SENTRY_ENVIRONMENT=${SENTRY_ENVIRONMENT:-production}
   volumes:
     - static-data:/home/web/static
     - media-data:/home/web/media
