@@ -1,6 +1,5 @@
 import re
-import requests
-from requests.exceptions import HTTPError, ConnectionError
+from requests.exceptions import RequestException
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.authentication import BasicAuthentication
@@ -8,6 +7,7 @@ from bims.permissions.auth_class import CsrfExemptSessionAuthentication
 from bims.models.non_biodiversity_layer import (
     NonBiodiversityLayer
 )
+from bims.utils.layer_proxy import LayerUrlNotAllowed, fetch_layer_url
 
 
 class GetFeatureInfo(APIView):
@@ -19,7 +19,7 @@ class GetFeatureInfo(APIView):
         return re.sub(r'(/?)bims_proxy(/?)|', '', url)
 
     def post(self, request):
-        layer_source = request.POST.get('layerSource', None)
+        layer_source = request.POST.get('layerSource', '')
         layer_name = request.POST.get('layerName', None)
         layer = None
         if layer_name:
@@ -31,7 +31,7 @@ class GetFeatureInfo(APIView):
                 pass
         layer_source = self.remove_proxy(layer_source)
         try:
-            response = requests.get(layer_source)
+            response = fetch_layer_url(layer_source, timeout=10)
             return Response({
                 'feature_data': response.text,
                 'layer_attr': layer.layer_csv_attribute if layer else None,
@@ -39,8 +39,9 @@ class GetFeatureInfo(APIView):
                 'document': layer.document.url if layer and layer.document else None,
                 'document_title': layer.document_title if layer else None
             })
-        except (HTTPError, KeyError, ConnectionError) as e:
-            print(e)
+        except LayerUrlNotAllowed as e:
+            return Response({'detail': str(e)}, status=400)
+        except RequestException:
             return Response({
                 'feature_data': '',
                 'layer_attr': None,

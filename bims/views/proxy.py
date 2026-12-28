@@ -1,45 +1,60 @@
-import sys
 import urllib.parse
-from django.http import HttpResponse
-from django.views.decorators.csrf import requires_csrf_token
+
 import requests
+from django.http import HttpResponse
+from django.views.decorators.http import require_safe
+
+from bims.utils.layer_proxy import LayerUrlNotAllowed, fetch_layer_url
+
+ALLOWED_CONTENT_TYPES = (
+    'image/',
+    'application/json',
+    'application/geo+json',
+    'application/octet-stream',
+    'application/vnd.',
+    'application/x-protobuf',
+    'application/protobuf',
+    'application/xml',
+    'application/gml+xml',
+    'text/xml',
+    'text/plain',
+)
 
 
-@requires_csrf_token
+def _safe_content_type(content_type):
+    if not content_type:
+        return 'application/octet-stream'
+    if content_type.strip().lower().startswith(ALLOWED_CONTENT_TYPES):
+        return content_type
+    return 'text/plain'
+
+
+@require_safe
 def proxy_request(request, path):
-    if sys.version_info > (3, 0):
-        get_keys = request.GET.keys()
-    else:
-        get_keys = request.GET.iterkeys()
-
-    parameters = []
-    for key in get_keys:
-        value_list = request.GET.getlist(key)
-        parameters.extend(['%s=%s' % (
-            key, urllib.parse.quote(val)) for val in value_list])
-
-    if parameters:
-        path += '?' + '&'.join(parameters)
-
-    if len(path.split('://')) == 1:
-        new_path = path.split(':/')
-        path = '://'.join(new_path)
-
-    access_token = request.session.get('access_token', None)
-
-    headers = {}
-    if access_token is not None:
-        headers['Access-Token'] = access_token
+    """Serve map layers from the site's origin so the map can be printed."""
+    if request.GET:
+        path += '?' + urllib.parse.urlencode(
+            list(request.GET.lists()),
+            doseq=True, safe='/', quote_via=urllib.parse.quote)
 
     try:
-        response = requests.get(path, headers=headers, timeout=5)
+        response = fetch_layer_url(path)
+    except LayerUrlNotAllowed as e:
+        return HttpResponse(str(e), status=403, content_type='text/plain')
     except requests.exceptions.Timeout:
-        return HttpResponse("The request timed out.")
-    except requests.exceptions.RequestException as e:
-        return HttpResponse(f"An error occurred: {e}")
+        return HttpResponse(
+            'The request timed out.', status=504, content_type='text/plain')
+    except requests.exceptions.RequestException:
+        return HttpResponse(
+            'Unable to fetch the layer.',
+            status=502, content_type='text/plain')
 
-    return HttpResponse(
+    proxied = HttpResponse(
         response.content,
         status=response.status_code,
-        content_type=response.headers['content-type']
+        content_type=_safe_content_type(response.headers.get('content-type'))
     )
+    # The body is third-party content on our origin: never let it run scripts.
+    proxied['X-Content-Type-Options'] = 'nosniff'
+    proxied['Content-Security-Policy'] = "default-src 'none'; sandbox"
+    return proxied

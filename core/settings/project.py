@@ -108,6 +108,14 @@ GBIF_MAX_RETRIES = int(os.environ.get('GBIF_MAX_RETRIES', 5))
 GBIF_RETRY_BACKOFF = float(os.environ.get('GBIF_RETRY_BACKOFF', 1))
 GBIF_REQUEST_TIMEOUT = float(os.environ.get('GBIF_REQUEST_TIMEOUT', 30))
 
+# Extra host[:port] entries, comma separated, that the map layer proxy may
+# reach. Needed for layer servers on a private network.
+LAYER_PROXY_ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get('LAYER_PROXY_ALLOWED_HOSTS', '').split(',')
+    if host.strip()
+]
+
 # ---------------------------------------------------------------------------
 # FIPS site-code generator – spatial layer configuration
 # ---------------------------------------------------------------------------
