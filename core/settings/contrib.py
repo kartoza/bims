@@ -189,7 +189,7 @@ if os.environ.get('SENTRY_KEY'):
         traces_sample_rate=0.2,
         before_send=before_send,
         before_breadcrumb=before_breadcrumb,
-        environment='production'
+        environment=os.environ.get('SENTRY_ENVIRONMENT', 'production')
     )
 
 # workaround to get flatpages picked up in installed apps.
