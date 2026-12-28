@@ -194,6 +194,14 @@ class LocationSitesCoordinate(ListAPIView):
         return collection_results
 
 
+def _gbif_species_link(taxonomy):
+    if taxonomy.col_id:
+        return 'https://www.gbif.org/taxon/{}'.format(taxonomy.col_id)
+    if taxonomy.gbif_key:
+        return 'https://www.gbif.org/species/{}'.format(taxonomy.gbif_key)
+    return '-'
+
+
 def generate_gbif_ids_data(
         path_file,
         request,
@@ -229,31 +237,29 @@ def generate_gbif_ids_data(
         upstream_id=''
     )
 
-    if collection_results.count() > 0:
-        with open(path_file, 'w') as csv_file:
-            writer = csv.DictWriter(csv_file, fieldnames=headers)
-            writer.writeheader()
-            total_records = collection_results.count()
-            for index, record in enumerate(collection_results):
-                writer.writerow({
-                    'TAXON': record.taxonomy.canonical_name,
-                    'GBIF SPECIES LINK': 'https://gbif.org/species/{0}'.format(
-                        record.taxonomy.gbif_key),
-                    'GBIF OCCURRENCE LINK': (
-                        'https://gbif.org/occurrence/{}'.format(
-                            record.upstream_id
-                        )
+    with open(path_file, 'w') as csv_file:
+        writer = csv.DictWriter(csv_file, fieldnames=headers)
+        writer.writeheader()
+        total_records = collection_results.count()
+        for index, record in enumerate(collection_results):
+            writer.writerow({
+                'TAXON': record.taxonomy.canonical_name,
+                'GBIF SPECIES LINK': _gbif_species_link(record.taxonomy),
+                'GBIF OCCURRENCE LINK': (
+                    'https://gbif.org/occurrence/{}'.format(
+                        record.upstream_id
                     )
-                })
+                )
+            })
 
-                download_request = get_download_request(download_request_id)
-                if download_request and not download_request.rejected:
-                    download_request.progress = (
-                        f'{index + 1}/{total_records}'
-                    )
-                    download_request.save()
-                elif download_request.rejected:
-                    return False
+            download_request = get_download_request(download_request_id)
+            if download_request and not download_request.rejected:
+                download_request.progress = (
+                    f'{index + 1}/{total_records}'
+                )
+                download_request.save()
+            elif download_request.rejected:
+                return False
 
     if download_request:
         download_request.processing = False
