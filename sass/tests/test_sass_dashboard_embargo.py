@@ -9,6 +9,7 @@ from django_tenants.test.cases import FastTenantTestCase
 from django_tenants.test.client import TenantClient
 
 from bims.api_views.search import CollectionSearch
+from bims.models.download_request import DownloadRequest
 from bims.tests.model_factories import UserF, LocationSiteF
 from sass.models import SiteVisitTaxon
 from sass.tests.model_factories import SiteVisitF, SiteVisitTaxonF
@@ -26,6 +27,12 @@ class TestSassDashboardEmbargoRequester(FastTenantTestCase):
         self.client = TenantClient(self.tenant)
         self.owner = UserF.create()
         self.site = LocationSiteF.create()
+
+    def _download_request_id(self):
+        return DownloadRequest.objects.create(
+            requester=self.owner,
+            resource_type=DownloadRequest.CSV,
+        ).id
 
     def _mock_search(self, empty=True):
         mock_instance = MagicMock()
@@ -82,7 +89,9 @@ class TestSassDashboardEmbargoRequester(FastTenantTestCase):
             'sass.views.download_sass_data_site.CollectionSearch'
         ) as MockSearch:
             MockSearch.return_value = self._mock_search()
-            self.client.get('/sass/download-sass-data-site/')
+            self.client.get('/sass/download-sass-data-site/', {
+                'downloadRequestId': self._download_request_id()
+            })
         MockSearch.assert_called_once()
         _, call_kwargs = MockSearch.call_args
         self.assertEqual(call_kwargs.get('requester_id'), self.owner.id)
@@ -95,7 +104,9 @@ class TestSassDashboardEmbargoRequester(FastTenantTestCase):
             'sass.views.download_sass_data_site.CollectionSearch'
         ) as MockSearch:
             MockSearch.return_value = self._mock_search()
-            self.client.get('/sass/download-sass-summary-data/')
+            self.client.get('/sass/download-sass-summary-data/', {
+                'downloadRequestId': self._download_request_id()
+            })
         MockSearch.assert_called_once()
         _, call_kwargs = MockSearch.call_args
         self.assertEqual(call_kwargs.get('requester_id'), self.owner.id)

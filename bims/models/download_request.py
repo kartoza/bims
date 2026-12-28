@@ -20,6 +20,14 @@ from bims.download.csv_download import (
 )
 
 
+CHEMICAL_RESOURCE_NAMES = ['Physico-chemical Data', 'Chemical Records']
+# Exports that need staff approval when it is enabled, so the client cannot
+# auto-approve them
+STAFF_APPROVAL_RESOURCE_NAMES = CHEMICAL_RESOURCE_NAMES + [
+    'Occurrence Data', 'Checklist', 'GBIF ids', 'Species List'
+]
+
+
 def _last_non_empty_value(values):
     if not values:
         return ''
@@ -93,6 +101,26 @@ def params_from_dashboard_url(download_request):
     return path_file, params_dict
 
 
+def get_own_download_request(user, download_request_id, **filters):
+    """
+    Return the user's own, not rejected, download request or None.
+
+    Download endpoints must pass the resource filters they serve, so that the
+    approval of one resource cannot be used to download another one.
+    """
+    if not user.is_authenticated:
+        return None
+    try:
+        return DownloadRequest.objects.get(
+            id=download_request_id,
+            requester=user,
+            rejected=False,
+            **filters
+        )
+    except (DownloadRequest.DoesNotExist, ValueError):
+        return None
+
+
 def validate_file_extension(value):
     import os
     ext = os.path.splitext(value.name)[1].lower()
@@ -140,6 +168,9 @@ class DownloadRequest(models.Model):
     XLS = 'XLS'
     PDF = 'PDF'
     ZIP = 'ZIP'
+
+    # Types selectable in the download popup for tabular data exports
+    DATA_TYPES = [CSV, XLS]
 
     RESOURCE_TYPE_CHOICES = [
         (CSV, 'Csv'),

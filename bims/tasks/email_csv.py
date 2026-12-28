@@ -67,27 +67,29 @@ def send_csv_via_email(
         email_template = 'pdf_download/pdf_created'
         extension = 'pdf'
     if download_request and download_request.resource_type == DownloadRequest.XLS:
-        import pandas as pd
-        df = pd.read_csv(csv_file, encoding='ISO-8859-1', on_bad_lines='warn')
         excel_file_path = os.path.splitext(csv_file)[0] + '.xlsx'
-        df.to_excel(excel_file_path, index=False)
+        # A request held for approval already stores the converted file
+        if csv_file != excel_file_path:
+            import pandas as pd
+            df = pd.read_csv(csv_file, encoding='ISO-8859-1', on_bad_lines='warn')
+            df.to_excel(excel_file_path, index=False)
 
-        workbook = load_workbook(excel_file_path)
-        worksheet = workbook.active
+            workbook = load_workbook(excel_file_path)
+            worksheet = workbook.active
 
-        for col in worksheet.columns:
-            max_length = 0
-            column = col[0].column_letter
-            header = col[0].value
-            if header:
-                max_length = len(header)
-            adjusted_width = (max_length + 2)
-            worksheet.column_dimensions[column].width = adjusted_width
+            for col in worksheet.columns:
+                max_length = 0
+                column = col[0].column_letter
+                header = col[0].value
+                if header:
+                    max_length = len(header)
+                adjusted_width = (max_length + 2)
+                worksheet.column_dimensions[column].width = adjusted_width
 
-        workbook.save(excel_file_path)
+            workbook.save(excel_file_path)
 
-        download_request.request_file = excel_file_path
-        download_request.save()
+            download_request.request_file = excel_file_path
+            download_request.save()
         extension = 'xlsx'
         download_file_path = excel_file_path
         email_template = 'excel_download/excel_created'
@@ -144,7 +146,8 @@ def send_csv_via_email(
                     'application/zip'
                 )
     else:
-        archive_label = sanitize_path_component(file_name, 'download')
+        archive_label = sanitize_path_component(
+            file_name or 'download', 'download')
         zip_buffer = io.BytesIO()
         try:
             safe_download_path = ensure_within_dir(
