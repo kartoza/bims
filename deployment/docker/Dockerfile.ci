@@ -1,0 +1,10 @@
+# Test image for CI: the published dev image with the checked out code on top.
+# Only valid while the dependencies match, see .github/workflows/test.yml.
+ARG BASE
+FROM ${BASE}
+
+# Remove the old sources so deleted modules, tests and migrations do not linger.
+# Installed packages and built front-end bundles are kept.
+RUN find /home/web/django_project -name node_modules -prune -o \
+    \( -name '*.py' -o -name '*.pyc' \) -type f -exec rm -f {} +
+COPY . /home/web/django_project
