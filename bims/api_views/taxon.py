@@ -480,6 +480,8 @@ class AddNewTaxon(LoginRequiredMixin, APIView):
                     rank=rank,
                     parent=parent,
                 ).first()
+                if not taxonomy:
+                    raise
 
         if taxon_group_id:
             taxon_group = TaxonGroup.objects.get(id=taxon_group_id)

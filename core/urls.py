@@ -38,6 +38,8 @@ urlpatterns = [
     # Redirect cloud_native_gis built-in schema pages to BIMS schema
     path('swagger/', RedirectView.as_view(url='/api/schema/swagger/', permanent=False)),
     path('redoc/', RedirectView.as_view(url='/api/schema/redoc/', permanent=False)),
+    # Must stay before cloud_native_gis.urls to replace its unsafe views
+    re_path(r'^', include('bims.urls_native_layer')),
     re_path(r'^', include('cloud_native_gis.urls')),
     re_path(r'^climate/', include('climate.urls')),
     re_path(r'^groundwater/', include('groundwater.urls')),
