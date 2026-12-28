@@ -331,6 +331,15 @@ class TestSiteVisitDelete(CustomFastTenantTestCase, TransactionTestCase):
             owner=self.owner
         )
 
+    def test_other_user_cannot_delete(self):
+        self.client.force_login(self.anonymous)
+
+        response = self.client.post(
+            '/site-visit/delete/{}/'.format(self.survey.id))
+
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(Survey.objects.filter(id=self.survey.id).exists())
+
     def test_SiteVisitView_delete(self):
         # Delete site visit
         location_site = LocationSiteF.create()
