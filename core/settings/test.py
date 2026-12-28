@@ -32,3 +32,24 @@ LOGGING = {
         'handlers': ['nullhandler'],
     }
 }
+
+
+class DisableMigrations:
+    """Make every app build its tables straight from the models."""
+
+    def __contains__(self, app_label):
+        return True
+
+    def __getitem__(self, app_label):
+        return None
+
+
+# Set TEST_WITH_MIGRATIONS=True to run the real migrations instead.
+# Do not combine --keepdb with disabled migrations: existing tables would not
+# pick up model changes.
+TEST_WITH_MIGRATIONS = ast.literal_eval(
+    os.environ.get('TEST_WITH_MIGRATIONS', 'False'))
+if not TEST_WITH_MIGRATIONS:
+    MIGRATION_MODULES = DisableMigrations()
+    TENANT_BASE_MIGRATE_COMMAND = 'core.testing.migrate.SyncdbMigrateCommand'
+    DATABASES['default']['TEST'] = {'NAME': 'gis_test_no_migrations'}

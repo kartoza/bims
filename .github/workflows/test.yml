@@ -47,6 +47,10 @@ jobs:
           make create-test-db
           make devweb-test TEST_ARGS="--parallel auto"
 
+      - name: Check migrations
+        if: ${{ !cancelled() }}
+        run: make devweb-check-migrations
+
 # Service containers to run with `container-job`
 #    services:
 #      # Label used to access the service container

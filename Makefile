@@ -376,7 +376,15 @@ devweb-test:
 	@echo "------------------------------------------------------------------"
 	@echo "Running in DEVELOPMENT mode"
 	@echo "------------------------------------------------------------------"
-	@docker compose exec -T dev python manage.py test --keepdb --noinput $(TEST_ARGS)
+	@docker compose exec -T dev python manage.py test --noinput $(TEST_ARGS)
+
+devweb-check-migrations:
+	@echo
+	@echo "------------------------------------------------------------------"
+	@echo "Checking the migrations, which the tests do not run"
+	@echo "------------------------------------------------------------------"
+	@docker compose exec -T -e TEST_WITH_MIGRATIONS=True dev python manage.py makemigrations --check --dry-run
+	@docker compose exec -T -e TEST_WITH_MIGRATIONS=True dev python manage.py test --noinput core.testing
 
 build-devweb: db
 	@echo
