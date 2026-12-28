@@ -45,7 +45,7 @@ jobs:
           make wait-db
           make sleep
           make create-test-db
-          make devweb-test
+          make devweb-test TEST_ARGS="--parallel auto"
 
 # Service containers to run with `container-job`
 #    services:

@@ -78,3 +78,8 @@ if DEBUG and not TESTING:
     DEBUG_TOOLBAR_CONFIG = {
         'SHOW_TOOLBAR_CALLBACK': lambda request: True,
     }
+
+if TESTING:
+    CACHES['default']['BACKEND'] = (
+        'django.core.cache.backends.locmem.LocMemCache')
+    del CACHES['default']['LOCATION']
