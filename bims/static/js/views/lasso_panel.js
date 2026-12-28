@@ -23,7 +23,8 @@ define(['shared', 'backbone', 'underscore', 'jqueryUi',
             'click .load-lasso': 'loadLasso',
             'click .update-search': 'updateSearch',
             'click .merge-sites': 'mergeSitesModal',
-            'click #merge-site-btn': 'mergeSites',
+            'click #merge-site-btn': 'confirmMergeSites',
+            'click #merge-confirm-btn': 'mergeSites',
         },
         initialize: function (options) {
             _.bindAll(this, 'render');
@@ -256,16 +257,15 @@ define(['shared', 'backbone', 'underscore', 'jqueryUi',
             const $sitesOptionContainer = $modal.find('#sites-selection');
             $sitesOptionContainer.html('');
             $.each(this.searchResultCollection.sitesData, function(index, value) {
-                $sitesOptionContainer.append(`<option value=${value['site_id']}>${value['name']}</option>`);
+                $sitesOptionContainer.append($('<option>').val(value['site_id']).text(value['name']));
             });
             $modal.modal('show');
         },
-        mergeSites: function (evt) {
-            if ($(evt.target).hasClass('disabled')) return false;
+        confirmMergeSites: function (evt) {
             const $modal = this.$el.find('#merge-sites-modal');
-            const $selectedSite = $("#sites-selection option:selected")
+            const $confirmModal = this.$el.find('#merge-sites-confirm-modal');
+            const $selectedSite = $modal.find('#sites-selection option:selected');
             const selectedPrimarySite = $selectedSite.val();
-            const selectedSiteLabel = $selectedSite.html();
             const secondarySites = this.searchResultCollection.sitesData.filter(
                 function (data) {
                     return '' + data['site_id'] !== selectedPrimarySite
@@ -273,35 +273,55 @@ define(['shared', 'backbone', 'underscore', 'jqueryUi',
             ).map(function(data) {
                 return data['site_id'];
             })
-            const putData = {
+            this.pendingMerge = {
                 'primary_site': selectedPrimarySite,
                 'merged_sites': secondarySites.join(','),
                 'query_url': window.location.href
             }
-            let r = confirm(`Are you sure you want to merge the sites to ${selectedSiteLabel}?`);
-            if (r) {
-                // Show loading...
-                $('#merge-site-btn').addClass("disabled").html(
-                    '<img src="/static/img/small-loading.svg" width="20" style="filter: brightness(104%) contrast(97%);" alt="Loading view">'
-                )
-                $.ajax({
-                    url: '/api/merge-sites/',
-                    type: 'PUT',
-                    data: putData,
-                    headers: {"X-CSRFToken": csrfmiddlewaretoken},
-                    success: function (result) {
-                        // Do something with the result
-                        $('#merge-site-btn').removeClass("disabled").html('Merge')
-                        $modal.modal('hide');
-                        Shared.Dispatcher.trigger('search:doSearch');
-                    },
-                    error: function (e) {
-                        alert(e.responseText);
-                        $('#merge-site-btn').removeClass("disabled").html('Merge')
-                    }
-                });
-            }
-
+            this.pendingMergeSiteName = $selectedSite.text();
+            $confirmModal.find('.merge-primary-site-name').text(this.pendingMergeSiteName);
+            $modal.one('hidden.bs.modal', function () {
+                $confirmModal.modal('show');
+            });
+            $modal.modal('hide');
+        },
+        mergeSites: function (evt) {
+            const $confirmModal = this.$el.find('#merge-sites-confirm-modal');
+            const $confirmButton = $confirmModal.find('#merge-confirm-btn');
+            const $buttons = $confirmModal.find('#merge-confirm-btn, #merge-cancel-btn');
+            const siteName = _.escape(this.pendingMergeSiteName);
+            const resetButtons = function () {
+                $buttons.prop('disabled', false);
+                $confirmButton.html('Merge');
+            };
+            // Show loading...
+            $buttons.prop('disabled', true);
+            $confirmButton.html(
+                '<img src="/static/img/small-loading.svg" width="20" style="filter: brightness(104%) contrast(97%);" alt="Loading view">'
+            )
+            $.ajax({
+                url: '/api/merge-sites/',
+                type: 'PUT',
+                data: this.pendingMerge,
+                headers: {"X-CSRFToken": csrfmiddlewaretoken},
+                success: function (result) {
+                    resetButtons();
+                    // Open after the confirm modal is gone so the backdrops don't clash
+                    $confirmModal.one('hidden.bs.modal', function () {
+                        $('#alertModalBody').html(
+                            `Sites merged successfully: ${result['sites_removed']} site(s) merged into <b>${siteName}</b>.` +
+                            `<br/><br/>To see the updated results, clear the cache using the <b>Clear Cache</b> button on the <a href="/admin/" target="_blank">admin page</a>.`
+                        );
+                        $('#alertModal').modal('show');
+                    });
+                    $confirmModal.modal('hide');
+                    Shared.Dispatcher.trigger('search:doSearch');
+                },
+                error: function (e) {
+                    alert(e.responseText);
+                    resetButtons();
+                }
+            });
         }
     })
 });
