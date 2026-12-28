@@ -14,6 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       APP_IMAGE: kartoza/kbims_uwsgi
+      TEST_BASE_IMAGE: dimasciput/kbims_uwsgi:latest-dev
     steps:
       - uses: actions/checkout@v2
       - name: Set up QEMU
@@ -21,7 +22,31 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v1
 
+      # Reuse the published image only if it was built from the same
+      # dependency files. Keep this list in sync with dockerimage.yml.
+      - name: Look for a reusable test image
+        id: image
+        env:
+          DEPS_HASH: ${{ hashFiles('pyproject.toml', 'uv.lock', 'deployment/docker/**', 'bashrc', 'karma.conf.docker.js', 'bims/package.json', 'bims/pnpm-lock.yaml', 'bims/webpack.config.js') }}
+        run: |
+          reuse=false
+          if docker pull "$TEST_BASE_IMAGE"; then
+            built=$(docker image inspect --format '{{ index .Config.Labels "deps.hash" }}' "$TEST_BASE_IMAGE")
+            if [ "$built" = "$DEPS_HASH" ]; then
+              reuse=true
+            fi
+          fi
+          echo "reuse=$reuse" >> "$GITHUB_OUTPUT"
+
+      - name: Add the code to the latest image
+        if: steps.image.outputs.reuse == 'true'
+        run: |
+          docker buildx build --builder default --load \
+            --build-arg BASE="$TEST_BASE_IMAGE" \
+            -f deployment/docker/Dockerfile.ci -t "${APP_IMAGE}:dev" .
+
       - name: Build test image
+        if: steps.image.outputs.reuse != 'true'
         uses: docker/build-push-action@v2
         with:
           context: .
