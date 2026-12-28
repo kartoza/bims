@@ -232,7 +232,9 @@ class TaxonomyF(factory.django.DjangoModelFactory):
         model = Taxonomy
         django_get_or_create = ('id',)
 
-    id = factory.Sequence(lambda n: n + 1)
+    # Explicit ids do not advance the database sequence, so keep them far from
+    # it to avoid clashing with taxa created by the code under test
+    id = factory.Sequence(lambda n: n + 1000000)
     iucn_status = factory.SubFactory(IUCNStatusF)
     scientific_name = factory.Sequence(lambda n: u'Scientific name %s' % n)
     canonical_name = factory.Sequence(lambda n: u'Canonical name %s' % n)
