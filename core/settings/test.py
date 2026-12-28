@@ -33,6 +33,9 @@ LOGGING = {
     }
 }
 
+# Run tasks inline, so tests never queue work for a real worker.
+CELERY_TASK_ALWAYS_EAGER = True
+
 
 class DisableMigrations:
     """Make every app build its tables straight from the models."""
