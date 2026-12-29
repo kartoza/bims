@@ -1,6 +1,7 @@
 # coding=utf-8
 import json
 from django.http.response import HttpResponse, Http404
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from bims.models.boundary import Boundary
@@ -45,8 +46,11 @@ class BoundaryGeojson(APIView):
     """API for returning boundary geojson."""
 
     def get(self, request, *args):
-        ids = request.GET.get('ids', [])
-        ids = json.loads(ids)
+        try:
+            ids = json.loads(request.GET.get('ids') or '[]')
+            ids = [int(boundary_id) for boundary_id in ids]
+        except (ValueError, TypeError, OverflowError):
+            raise ValidationError({'ids': 'Expected a JSON list of ids.'})
         boundaries = Boundary.objects.filter(id__in=ids)
         return Response(
             BoundaryGeojsonSerializer(boundaries, many=True).data)
