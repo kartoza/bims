@@ -23,6 +23,7 @@ from bims.models import (
     Invasion, SpeciesGroup, TaxonOrigin,
     TaxonNationalConservationAssessment,
 )
+from bims.models.taxonomy_update_proposal import CLEAR_ENDEMISM_KEY
 from bims.templatetags import is_fada_site
 from bims.utils.fetch_gbif import (
     fetch_all_species_from_gbif, fetch_gbif_vernacular_names, harvest_synonyms_for_accepted_taxonomy
@@ -1480,7 +1481,9 @@ class TaxaProcessor(object):
 
             # Endemism
             endemism_obj = self.endemism(row)
-            if endemism_obj:
+            has_endemism_column = ENDEMISM.upper() in self.all_keys
+            clear_endemism = has_endemism_column and not endemism_obj
+            if has_endemism_column:
                 self._update_taxon_and_proposal(taxonomy, proposal, use_proposal, new_taxon, 'endemism', endemism_obj)
 
             # Addendum (e.g. 'sensu lato') - explicit column wins, else fall
@@ -1611,6 +1614,9 @@ class TaxaProcessor(object):
                             proposal.tags.add(tag_label)
 
             cleaned_additional_data = self._clean_additional_data(row)
+            if clear_endemism and use_proposal:
+                # approve() ignores an empty endemism unless it is flagged.
+                cleaned_additional_data[CLEAR_ENDEMISM_KEY] = True
             self._update_taxon_and_proposal(
                 taxonomy, proposal, use_proposal, new_taxon, 'additional_data', cleaned_additional_data)
 
