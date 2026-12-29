@@ -132,7 +132,7 @@ class Profile(AbstractUser):
         self._previous_active_state = self.is_active
 
     def get_absolute_url(self):
-        return reverse('profile_detail', args=[self.username, ])
+        return reverse('profile', kwargs={'slug': self.username})
 
     def __str__(self):
         return "{0}".format(self.username)

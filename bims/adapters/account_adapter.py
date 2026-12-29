@@ -66,7 +66,7 @@ class LocalAccountAdapter(DefaultAccountAdapter, BaseInvitationsAdapter):
         return _site_allows_signup(request)
 
     def get_login_redirect_url(self, request):
-        profile_path = reverse("profile_detail", kwargs={"username": request.user.username})
+        profile_path = reverse("profile", kwargs={"slug": request.user.username})
         return profile_path
 
     def send_mail(self, template_prefix, email, context):
