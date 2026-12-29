@@ -12,6 +12,8 @@ from bims.models.taxon_url import TaxonURL
 from bims.tasks.send_notification import send_mail_notification
 from bims.utils.domain import get_current_domain
 
+CLEAR_ENDEMISM_KEY = 'clear_endemism'
+
 
 class CustomTaggedUpdateTaxonomy(TaggedItemBase):
     content_object = models.ForeignKey(
@@ -399,6 +401,7 @@ class TaxonomyUpdateProposal(AbstractTaxonomy):
                         # to the taxonomy, then apply URL changes.
                         ad = dict(getattr(self, field) or {})
                         proposed_urls = ad.pop('proposed_urls', None)
+                        ad.pop(CLEAR_ENDEMISM_KEY, None)
                         setattr(self.original_taxonomy, field, ad)
                         if proposed_urls is not None:
                             submitted_ids = []
@@ -424,9 +427,12 @@ class TaxonomyUpdateProposal(AbstractTaxonomy):
                             TaxonURL.objects.filter(
                                 taxonomy=self.original_taxonomy,
                             ).exclude(id__in=submitted_ids).delete()
-                    elif field == 'endemism' and getattr(self, field) is None:
-                        # Don't overwrite existing endemism with None unless
-                        # the original taxonomy also has no endemism
+                    elif (
+                        field == 'endemism'
+                        and getattr(self, field) is None
+                        and not (self.additional_data or {}).get(CLEAR_ENDEMISM_KEY)
+                    ):
+                        # Keep the existing endemism unless removal was requested
                         pass
                     elif field == 'subgenus':
                         self.original_taxonomy.subgenus_id = self.subgenus_id
