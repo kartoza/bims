@@ -461,6 +461,28 @@ class TestSourceReferenceListCollectorsFilter(FastTenantTestCase):
         self.assertIn(ref1.id, ids)
         self.assertIn(ref2.id, ids)
 
+    def test_collectors_filter_bracketed_id(self):
+        """Ids wrapped in brackets, as in old profile page links, still filter."""
+        author = self._make_author_for_user(self.user)
+        ref = SourceReferenceF.create(note='ref user')
+        SourceReferenceAuthor.objects.create(
+            source_reference=ref, author=author, order=0
+        )
+        other_ref = SourceReferenceF.create(note='other ref')
+
+        response = self.client.get(
+            self.url, {'collectors': f'[{self.user.id}]'}
+        )
+        self.assertEqual(response.status_code, 200)
+        ids = self._get_ids(response)
+        self.assertIn(ref.id, ids)
+        self.assertNotIn(other_ref.id, ids)
+
+    def test_collectors_filter_invalid_id(self):
+        """Invalid ids are ignored instead of raising an error."""
+        response = self.client.get(self.url, {'collectors': 'abc'})
+        self.assertEqual(response.status_code, 200)
+
     def test_no_collectors_filter_returns_all(self):
         """Without collectors param, all source references are returned."""
         ref1 = SourceReferenceF.create(note='ref a')

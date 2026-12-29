@@ -85,9 +85,11 @@ class SourceReferenceList(View):
         self.search_query = self.request.GET.get('q', '')
 
         # -- Collectors
-        self.collectors = self.request.GET.get('collectors', None)
-        if self.collectors:
-            self.collectors = self.collectors.split(',')
+        collectors = self.request.GET.get('collectors', '')
+        self.collectors = [
+            int(user_id) for user_id in collectors.strip('[]').split(',')
+            if user_id.strip().isdecimal()
+        ]
         return super(SourceReferenceList, self).get(
             request, *args, **kwargs)
 
@@ -159,16 +161,10 @@ class SourceReferenceListView(SourceReferenceList, ListView):
         data = self.get_queryset()
         # - Get owner object from the id passed from the request
         collector_owner = None
-        if self.request.GET.get('collectors'):
-            try:
-                ids = self.request.GET.get('collectors').split(',')
-                user_model = get_user_model()
-                collector_owner = user_model.objects.filter(
-                    id__in=ids
-                )
-            except ValueError:
-                # Couldn't parse the ids
-                pass
+        if self.collectors:
+            collector_owner = get_user_model().objects.filter(
+                id__in=self.collectors
+            )
         context['type'] = [
             {
                 'title': 'Unpublished',
