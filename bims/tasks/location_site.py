@@ -1,10 +1,10 @@
 # coding=utf-8
 import logging
+from django.conf import settings
 from django.db import connection
 
-from celery.bin.upgrade import settings
 from django.contrib.auth import get_user_model
-from django.core.mail import send_mail
+from django.core.mail import EmailMessage
 from django.db.models import signals, OuterRef, Exists
 
 from celery import shared_task
@@ -216,7 +216,7 @@ def remove_dangling_sites(dry_run=False):
     """
     1. Delete surveys that have no child data.
     2. Delete location-sites that are no longer referenced.
-    3. E-mail a report to all super-users.
+    3. E-mail a report with CSV lists of both to all super-users.
 
     With ``dry_run=True`` nothing is deleted; the report lists what
     would be removed.
@@ -224,6 +224,7 @@ def remove_dangling_sites(dry_run=False):
     from bims.models import Survey
     from bims.models.location_site import LocationSite
     from bims.models.location_context import LocationContext
+    from bims.utils.dangling_report import location_site_csv, survey_csv
 
     dangling_surveys_qs = _dangling_queryset(Survey)
     surveys_total = dangling_surveys_qs.count()
@@ -242,9 +243,13 @@ def remove_dangling_sites(dry_run=False):
             dangling_sites_qs.order_by("pk").values_list("pk", flat=True)
         )
         sites_total = len(site_ids)
+        surveys_report = survey_csv(dangling_surveys_qs, include_links=True)
+        sites_report = location_site_csv(
+            LocationSite.objects.filter(pk__in=site_ids), include_links=True)
         log(f"[DRY RUN] {surveys_total} dangling Survey rows would be deleted.")
         log(f"[DRY RUN] {sites_total} dangling LocationSite rows would be deleted.")
     else:
+        surveys_report = survey_csv(dangling_surveys_qs, include_links=False)
         surveys_deleted, _ = dangling_surveys_qs.delete()
         log(f"Deleted {surveys_deleted}/{surveys_total} dangling Survey rows.")
 
@@ -252,6 +257,8 @@ def remove_dangling_sites(dry_run=False):
             LocationSite, skip_models=frozenset({LocationContext})
         )
         sites_total = dangling_sites_qs.count()
+        sites_report = location_site_csv(
+            dangling_sites_qs, include_links=False)
         deleted_all, detail = dangling_sites_qs.delete()
         sites_deleted = detail.get('bims.LocationSite', 0)
         log(f"Deleted {sites_deleted}/{sites_total} dangling LocationSite rows.")
@@ -275,19 +282,26 @@ def remove_dangling_sites(dry_run=False):
                 f"• Surveys that would be deleted       : {surveys_total}\n"
                 f"• Location sites that would be deleted: {sites_total}\n\n"
                 f"Survey IDs: {_format_id_preview(survey_ids)}\n\n"
-                f"Location site IDs: {_format_id_preview(site_ids)}\n"
+                f"Location site IDs: {_format_id_preview(site_ids)}\n\n"
+                "The attached CSV files list every record, with links to "
+                "its form so it can be checked before the cleanup is run.\n"
             )
         else:
             subject = f"[{tenant_name}] Dangling data cleanup report"
             message = (
                 "Automatic cleanup completed.\n\n"
                 f"• Surveys deleted       : {surveys_deleted}/{surveys_total}\n"
-                f"• Location sites deleted: {sites_deleted}/{sites_total}\n"
+                f"• Location sites deleted: {sites_deleted}/{sites_total}\n\n"
+                "The attached CSV files list the deleted records.\n"
             )
-        send_mail(
+        email = EmailMessage(
             subject=subject,
-            message=message,
+            body=message,
             from_email=getattr(settings, "DEFAULT_FROM_EMAIL", None),
-            recipient_list=list(superusers),
-            fail_silently=True,
+            to=list(superusers),
         )
+        if surveys_total:
+            email.attach('surveys.csv', surveys_report, 'text/csv')
+        if sites_total:
+            email.attach('location_sites.csv', sites_report, 'text/csv')
+        email.send(fail_silently=True)
