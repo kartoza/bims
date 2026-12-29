@@ -212,6 +212,12 @@ class DanglingCleanupTests(FastTenantTestCase):
         self.assertIn("Surveys deleted       : 1/1", email.body)
         self.assertIn("Location sites deleted: 2/2", email.body)
 
+        attachments = {name: content for name, content, _ in email.attachments}
+        self.assertIn("ToRemove-2", attachments["surveys.csv"])
+        self.assertIn("ToRemove-1", attachments["location_sites.csv"])
+        self.assertNotIn("Kept", attachments["location_sites.csv"])
+        self.assertNotIn("https://", attachments["location_sites.csv"])
+
     @patch("bims.tasks.location_site.log")
     def test_remove_dangling_sites_dry_run_keeps_data(self, _mock_log):
         self._create_user()
@@ -250,3 +256,14 @@ class DanglingCleanupTests(FastTenantTestCase):
             f"Location site IDs: {site_removed1.id}, {site_removed2.id}",
             email.body,
         )
+
+        attachments = {name: content for name, content, _ in email.attachments}
+        survey_url = f"/site-visit/update/{dangling_survey.id}/"
+        site_url = f"/location-site-form/update/?id={site_removed1.id}"
+        self.assertIn(survey_url, attachments["surveys.csv"])
+        self.assertIn(site_url, attachments["location_sites.csv"])
+
+        client = TenantClient(self.tenant)
+        client.login(username="admin@example.com", password="password")
+        self.assertEqual(client.get(survey_url).status_code, 200)
+        self.assertEqual(client.get(site_url).status_code, 200)
