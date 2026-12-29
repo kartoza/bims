@@ -32,6 +32,12 @@ class TestProfile(FastTenantTestCase):
         self.assertTrue(profile.qualifications is not None)
         self.assertTrue(profile.other is not None)
 
+    def test_profile_absolute_url(self):
+        """The user url resolves to the profile page."""
+        user = UserF.create(username='jane_doe')
+
+        self.assertEqual(user.get_absolute_url(), '/profile/jane_doe/')
+
     def test_profile_read(self):
         """
         Tests profile creation
