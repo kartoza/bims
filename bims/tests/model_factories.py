@@ -144,7 +144,6 @@ class EndemismF(factory.django.DjangoModelFactory):
     class Meta:
         model = Endemism
 
-    id = factory.Sequence(lambda n: n)
     name = factory.Sequence(lambda n: 'name %s' % n)
     description = factory.Sequence(
         lambda n: 'description %s' % n
